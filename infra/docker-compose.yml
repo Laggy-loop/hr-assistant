@@ -1,0 +1,58 @@
+# Docker Compose for the HR assistant prototype (M0 scaffold).
+# Services: postgres (pgvector), api (FastAPI), frontend (Vite dev server).
+#
+# Local-dev credentials only — never real secrets. Override via .env at repo root.
+# Image tag checked against Docker Hub on 2026-11-19 (AGENTS.md: no versions from memory).
+
+name: hr-assistant
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    container_name: hr-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hr_assistant}
+      POSTGRES_USER: ${POSTGRES_USER:-hr_assistant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hr_assistant_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hr_assistant} -d ${POSTGRES_DB:-hr_assistant}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+    container_name: hr-api
+    environment:
+      ENVIRONMENT: demo
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hr_assistant}:${POSTGRES_PASSWORD:-hr_assistant_dev}@postgres:5432/${POSTGRES_DB:-hr_assistant}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+    container_name: hr-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

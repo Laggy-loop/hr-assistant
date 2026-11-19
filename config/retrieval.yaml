@@ -1,0 +1,24 @@
+# Retrieval configuration (F1) — skeleton created in M0; values are filled and
+# tuned against the golden set in M2.
+#
+# Every numeric value below is a DEMO_DEFAULT: a placeholder for the demo, NOT a
+# validated result. `# not validated; calibrate in pilot` applies to all of them.
+
+retrieval:
+  # Hybrid retrieval: dense (pgvector) + lexical, fused with Reciprocal Rank Fusion.
+  fusion: "rrf"
+  rrf_k: 60            # DEMO_DEFAULT — not validated; calibrate in pilot
+  top_k_dense: 20      # DEMO_DEFAULT — not validated; calibrate in pilot
+  top_k_lexical: 20    # DEMO_DEFAULT — not validated; calibrate in pilot
+  top_k_final: 8       # DEMO_DEFAULT — not validated; calibrate in pilot
+
+  # Retrieval filters: only active document versions (FR-03) and caller-accessible docs (FR-13).
+  only_active_versions: true
+
+  # Reranker is cut first if time is short (BUILD-SPEC §14 cut order). Kept off in M0.
+  reranker:
+    enabled: false     # DEMO_DEFAULT — off in the prototype until retrieval eval justifies it
+
+embedding:
+  model: "BGE-M3"      # per BUILD-SPEC; provider/endpoint from env, never hard-coded
+  # Dimension and batch size are set when the provider is wired (M1/M2).

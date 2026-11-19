@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "vazirmatn/Vazirmatn-font-face.css";
+
+@theme {
+  /* Bundled open-source Persian font (SIL OFL 1.1 — see docs/decisions/ADR-0001) */
+  --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  font-family: var(--font-sans);
+}

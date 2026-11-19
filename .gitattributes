@@ -1,0 +1,28 @@
+# Normalize line endings across editors/OSes
+* text=auto
+
+# Windows scripts always CRLF
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Shell scripts always LF
+*.sh text eol=lf
+
+# Python / web sources LF in repo
+*.py text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+
+# Binary assets never normalized
+*.docx binary
+*.png binary
+*.jpg binary
+*.woff binary
+*.woff2 binary
