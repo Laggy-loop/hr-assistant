@@ -79,10 +79,17 @@ class LLMSettings(BaseSettings):
 class LLMAdapter:
     """Single entry point for chat and embedding calls."""
 
-    def __init__(self, provider: ProviderName | None = None, registry: IdentityRegistry | None = None):
+    def __init__(self, provider: ProviderName | None = None,
+                 registry: IdentityRegistry | None = None,
+                 provider_instance=None):
+        """`provider_instance` injects a duck-typed provider directly (test hook)."""
+        self.registry = registry or IdentityRegistry()
+        if provider_instance is not None:
+            self.provider_name: ProviderName = "custom"
+            self._provider = provider_instance
+            return
         settings = LLMSettings()
         self.provider_name: ProviderName = provider or settings.llm_provider
-        self.registry = registry or IdentityRegistry()
         self._provider = self._build_provider(self.provider_name, settings)
 
     def _build_provider(self, name: ProviderName, settings: LLMSettings):

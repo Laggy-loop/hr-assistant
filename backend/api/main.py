@@ -5,7 +5,7 @@ M0 scope: minimal app with a health endpoint. F1/F2 logic arrives in M2-M4.
 
 from fastapi import FastAPI
 
-from backend.api.routes import health
+from backend.api.routes import chat, health
 from backend.api.settings import get_settings
 
 
@@ -19,6 +19,7 @@ def create_app() -> FastAPI:
         docs_url="/docs",
     )
     app.include_router(health.router)
+    app.include_router(chat.router)
     return app
 
 
