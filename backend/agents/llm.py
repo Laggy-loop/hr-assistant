@@ -19,8 +19,9 @@ it to their native mechanism, falling back to prompt-level instructions.
 
 from __future__ import annotations
 
+import json
 import os
-from typing import Literal, TypedDict
+from typing import TypedDict
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -74,6 +75,25 @@ class LLMSettings(BaseSettings):
     openai_compat_base_url: str = ""
     openai_compat_model: str = ""
     openai_compat_api_key: str = ""
+
+
+def parse_structured(raw: str) -> dict:
+    """Parse a structured LLM reply tolerantly: strips markdown fences and
+    extracts the first JSON object (some OpenAI-compatible backends wrap the
+    JSON in ``` fences or prepend prose)."""
+    import re as _re
+
+    text = (raw or "").strip()
+    if text.startswith("```"):
+        text = _re.sub(r"^```[a-zA-Z]*\s*", "", text)
+        text = _re.sub(r"\s*```$", "", text).strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start != -1 and end > start:
+            return json.loads(text[start : end + 1])
+        raise
 
 
 class LLMAdapter:

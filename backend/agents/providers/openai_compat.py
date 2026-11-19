@@ -1,8 +1,10 @@
-"""OpenAI-compatible chat provider (e.g. vLLM/Ollama backends for the pilot).
+"""OpenAI-compatible chat provider (e.g. relays like HY24, vLLM/Ollama backends).
 
 Thin httpx client against an OpenAI-compatible /chat/completions endpoint;
-base URL and model id come from env. Structured output uses response_format
-json_schema when supported, else falls back to a prompt-level instruction.
+base URL and model id come from env. Structured output tries native
+`response_format: json_schema` first; if the backend rejects it or returns an
+unparseable body, it retries once with the schema as a prompt-level
+instruction (many relays ignore response_format).
 """
 
 from __future__ import annotations
@@ -11,7 +13,8 @@ import json
 
 import httpx
 
-from backend.agents.llm import ChatMessage
+from backend.agents.llm import parse_structured
+from backend.agents.types import ChatMessage
 
 
 class OpenAICompatProvider:
@@ -20,27 +23,50 @@ class OpenAICompatProvider:
         self.model = model
         self.api_key = api_key
 
-    def chat(self, messages: list[ChatMessage], schema: dict | None = None) -> str:
-        payload_messages: list[dict] = [{"role": m["role"], "content": m["content"]} for m in messages]
-        body: dict = {"model": self.model, "messages": payload_messages}
-        if schema is not None:
-            body["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {"name": "structured_output", "schema": schema},
-            }
+    def _schema_instruction(self, schema: dict) -> str:
+        return (
+            "Respond ONLY with a single JSON object (no prose, no markdown "
+            f"fences) matching this JSON schema:\n{json.dumps(schema)}"
+        )
+
+    def _post(self, body: dict) -> httpx.Response:
         headers = {"content-type": "application/json"}
         if self.api_key:
             headers["authorization"] = f"Bearer {self.api_key}"
-        resp = httpx.post(f"{self.base_url}/chat/completions", headers=headers, json=body, timeout=120)
-        resp.raise_for_status()
-        data = resp.json()
-        try:
-            content = data["choices"][0]["message"]["content"]
-        except (KeyError, IndexError) as exc:
-            raise RuntimeError(f"unexpected openai_compat response shape: {data}") from exc
-        if schema is not None and isinstance(content, str) and content.strip():
-            json.loads(content)  # validate; verifier re-checks in M3
-        return content
+        return httpx.post(
+            f"{self.base_url}/chat/completions", headers=headers, json=body, timeout=120
+        )
+
+    def chat(self, messages: list[ChatMessage], schema: dict | None = None) -> str:
+        payload_messages: list[dict] = [{"role": m["role"], "content": m["content"]} for m in messages]
+        if schema is not None:
+            payload_messages.append({"role": "system", "content": self._schema_instruction(schema)})
+
+        last_err: Exception | None = None
+        for use_response_format in (True, False):  # native first, prompt-only fallback
+            body: dict = {"model": self.model, "messages": payload_messages}
+            if schema is not None and use_response_format:
+                body["response_format"] = {
+                    "type": "json_schema",
+                    "json_schema": {"name": "structured_output", "schema": schema},
+                }
+            try:
+                resp = self._post(body)
+                if resp.status_code >= 400 and use_response_format:
+                    last_err = RuntimeError(f"openai_compat HTTP {resp.status_code}: {resp.text[:200]}")
+                    continue  # fall back without response_format
+                resp.raise_for_status()
+                data = resp.json()
+                content = data["choices"][0]["message"].get("content") or ""
+                if not content.strip():
+                    raise ValueError("empty content in chat completion")
+                return json.dumps(parse_structured(content), ensure_ascii=False)
+            except (ValueError, KeyError, IndexError, json.JSONDecodeError) as exc:
+                last_err = exc
+                if use_response_format:
+                    continue
+                raise RuntimeError(f"openai_compat unparseable response: {exc}") from exc
+        raise RuntimeError(f"openai_compat chat failed: {last_err}")
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         headers = {"content-type": "application/json"}

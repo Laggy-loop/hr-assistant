@@ -37,3 +37,5 @@ qdrant-data/
 # --- OS junk ---
 Thumbs.db
 .DS_Store
+hy_raw.txt
+hy_models.json

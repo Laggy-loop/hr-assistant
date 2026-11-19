@@ -63,7 +63,7 @@ def migrated_db():
     cfg = _alembic_cfg()
     alembic_command.upgrade(cfg, "head")
     yield _db_url()
-    alembic_command.downgrade(cfg, "base")
+    # Leave the shared dev DB at head (synthetic-only demo data; no downgrade).
 
 
 def test_migration_creates_all_spec_tables(migrated_db: str) -> None:
@@ -88,14 +88,14 @@ def test_chunk_embedding_is_pgvector(migrated_db: str) -> None:
 
 
 def test_migration_is_reversible(migrated_db: str) -> None:
-    # downgrade to base happened in fixture teardown; upgrade again to prove repeatability
+    # full down/up round-trip, ending back at head for the shared dev DB
     from alembic import command as alembic_command
 
     cfg = _alembic_cfg()
+    alembic_command.downgrade(cfg, "base")
     alembic_command.upgrade(cfg, "head")
     inspector = inspect(create_engine(_db_url()))
     assert "person" in inspector.get_table_names()
-    alembic_command.downgrade(cfg, "base")
 
 
 def test_person_roundtrip_with_vector(migrated_db: str) -> None:

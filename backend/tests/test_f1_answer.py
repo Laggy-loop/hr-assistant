@@ -81,9 +81,9 @@ def migrated_engine(tmp_path_factory):
     root = Path(__file__).parents[2]
     cfg = alembic_config.Config(str(root / "alembic.ini"))
     cfg.set_main_option("script_location", str(root / "backend" / "alembic"))
+    # Upgrade to head and LEAVE the shared dev DB at head (demo DB, synthetic-only).
     alembic_command.upgrade(cfg, "head")
     yield create_engine(DB_URL)
-    alembic_command.downgrade(cfg, "base")
 
 
 @pytest.fixture(scope="module")
@@ -100,12 +100,15 @@ def ready_env(migrated_engine, corpus):
     embedder = MockEmbedding()
     for doc in ("doc-leave", "doc-insurance", "doc-benefits"):
         ingest_version(corpus / "policies" / f"{doc}-v1.docx", migrated_engine, embedder,
-                       mark_superseded=False)
+                       mark_superseded=True)
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+
     with Session(migrated_engine) as s:
-        s.add_all([
-            Person(pid=FORMAL_PID, role="employee", sensitivity="normal", status="formal"),
-            Person(pid=INFORMAL_PID, role="employee", sensitivity="normal", status="informal"),
-        ])
+        # idempotent person seeding (the dev DB persists across test runs)
+        s.execute(pg_insert(Person.__table__).on_conflict_do_nothing().values(
+            pid=FORMAL_PID, role="employee", sensitivity="normal", status="formal"))
+        s.execute(pg_insert(Person.__table__).on_conflict_do_nothing().values(
+            pid=INFORMAL_PID, role="employee", sensitivity="normal", status="informal"))
         s.commit()
     return {"engine": migrated_engine, "embedder": embedder}
 

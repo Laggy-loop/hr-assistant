@@ -41,9 +41,10 @@ pytestmark = pytest.mark.skipif(not _db_up(), reason="compose Postgres not reach
 def migrated_engine(tmp_path_factory):
     cfg = alembic_config.Config(str(Path(__file__).parents[2] / "alembic.ini"))
     cfg.set_main_option("script_location", str(Path(__file__).parents[2] / "backend" / "alembic"))
+    # Upgrade to head and LEAVE the shared dev DB at head (no downgrade teardown —
+    # the compose DB doubles as the demo DB; synthetic-only data).
     alembic_command.upgrade(cfg, "head")
     yield create_engine(DB_URL)
-    alembic_command.downgrade(cfg, "base")
 
 
 @pytest.fixture(scope="module")
@@ -68,16 +69,21 @@ def test_parse_policy_docx(corpus: Path) -> None:
 
 def test_ingest_supersede_and_active_filter(migrated_engine, corpus: Path) -> None:
     embedder = MockEmbedding()
+    # mark_superseded=True makes v1 the ONLY active version of doc-leave,
+    # regardless of what a previous test run left behind (DB persists now).
     ingest_version(corpus / "policies" / "doc-leave-v1.docx", migrated_engine, embedder,
-                   mark_superseded=False)
+                   mark_superseded=True)
     with Session(migrated_engine) as s:
         assert s.get(Document, ("doc-leave", "v1")).status == "active"
 
     chunks = retrieve("سهمیه مرخصی استحقاقی سالانه چند روز است؟", migrated_engine, embedder)
     assert chunks, "retrieval returned nothing"
-    assert all(c.version == "v1" for c in chunks)
-    assert all(c.doc_title == "آیین‌نامه مرخصی‌ها" for c in chunks)
-    citation = chunks[0].citation_dict()
+    # Scope to doc-leave chunks: the persistent dev DB also holds other active docs.
+    leave = [c for c in chunks if c.doc_id == "doc-leave"]
+    assert leave, "no doc-leave chunk retrieved"
+    assert all(c.version == "v1" for c in leave)
+    assert all(c.doc_title == "آیین‌نامه مرخصی‌ها" for c in leave)
+    citation = leave[0].citation_dict()
     assert {"chunk_id", "doc_id", "doc_title", "clause_no", "version", "effective_date"} <= set(citation)
 
     # FR-03: ingest v2 -> v1 superseded, retrieval only sees v2
@@ -87,7 +93,9 @@ def test_ingest_supersede_and_active_filter(migrated_engine, corpus: Path) -> No
         assert s.get(Document, ("doc-leave", "v1")).status == "superseded"
         assert s.get(Document, ("doc-leave", "v2")).status == "active"
     chunks = retrieve("سهمیه مرخصی استحقاقی سالانه چند روز است؟", migrated_engine, embedder)
-    assert chunks and all(c.version == "v2" for c in chunks)  # active version only
+    leave = [c for c in chunks if c.doc_id == "doc-leave"]
+    assert leave and all(c.version == "v2" for c in leave)  # active version only
+    assert not any(c.version == "v1" for c in chunks if c.doc_id == "doc-leave")
 
 
 def test_reingest_is_idempotent(migrated_engine, corpus: Path) -> None:
