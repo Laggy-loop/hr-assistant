@@ -215,7 +215,8 @@ def answer_question(
 
     try:
         llm_out = generate_from_llm(normalized, chunks, adapter)
-        if llm_out.get("status") == "unknown":
+        text_fa = str(llm_out.get("text_fa", ""))
+        if llm_out.get("status") == "unknown" or not text_fa.strip():
             esc_id = _persist_unknown(engine, asker_pid, question)
             return Answer(status="unknown", text_fa=MESSAGES_FA["unknown_answer"], escalation_id=esc_id)
         citations = verify_citations(llm_out, chunks)
@@ -224,7 +225,6 @@ def answer_question(
         esc_id = _persist_unknown(engine, asker_pid, question)
         return Answer(status="unknown", text_fa=MESSAGES_FA["unknown_answer"], escalation_id=esc_id)
 
-    text_fa = llm_out["text_fa"]
     _persist_answered(engine, asker_pid, question, text_fa, citations)
     return Answer(status="answered", text_fa=text_fa, citations=citations)
 

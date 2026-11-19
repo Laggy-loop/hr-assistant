@@ -32,9 +32,18 @@ services:
       context: ..
       dockerfile: infra/api.Dockerfile
     container_name: hr-api
+    # Local secrets (LLM key, PID_SECRET) come from the repo .env — the file
+    # stays on the host, never committed; required:false so the stack also
+    # runs without it (chat then answers 503 with the Persian setup message).
+    env_file:
+      - path: ../.env
+        required: false
     environment:
       ENVIRONMENT: demo
       DATABASE_URL: postgresql://${POSTGRES_USER:-hr_assistant}:${POSTGRES_PASSWORD:-hr_assistant_dev}@postgres:5432/${POSTGRES_DB:-hr_assistant}
+    volumes:
+      # Reuse the host's downloaded e5 model cache (query embeddings run in-container).
+      - ../.cache:/app/.cache
     ports:
       - "8000:8000"
     depends_on:
