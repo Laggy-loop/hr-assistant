@@ -1,0 +1,15 @@
+{"q_id": "g01", "question": "سهمیه مرخصی استحقاقی سالانه چند روز است؟", "expected_doc": "doc-leave", "expected_clause_no": "3", "answerable": true}
+{"q_id": "g02", "question": "برای مرخصی استعلاجی چه مدرکی لازم است؟", "expected_doc": "doc-leave", "expected_clause_no": "4", "answerable": true}
+{"q_id": "g03", "question": "مرخصی بدون حقوق حداکثر چند روز است و تمدیدش چطور است؟", "expected_doc": "doc-leave", "expected_clause_no": "5", "answerable": true}
+{"q_id": "g04", "question": "درخواست مرخصی چند روز قبل باید ثبت شود؟", "expected_doc": "doc-leave", "expected_clause_no": "6", "answerable": true}
+{"q_id": "g05", "question": "در شرایط اضطراری مرخصی یک روزه چه رویه‌ای دارد؟", "expected_doc": "doc-leave", "expected_clause_no": "7", "answerable": true}
+{"q_id": "g06", "question": "این آیین‌نامه برای همکاران پیمانی هم اعمال می‌شود؟", "expected_doc": "doc-leave", "expected_clause_no": "2", "answerable": true}
+{"q_id": "g07", "question": "سهم شرکت از حق بیمه تکمیلی چند درصد است؟", "expected_doc": "doc-insurance", "expected_clause_no": "4", "answerable": true}
+{"q_id": "g08", "question": "بیمه تکمیلی برای فرزندان تا چه زمانی ادامه دارد؟", "expected_doc": "doc-insurance", "expected_clause_no": "3", "answerable": true}
+{"q_id": "g09", "question": "چه کسانی مشمول بیمه تکمیلی گروهی می‌شوند؟", "expected_doc": "doc-insurance", "expected_clause_no": "1", "answerable": true}
+{"q_id": "g10", "question": "کمک هزینه سفر چند بار در سال پرداخت می‌شود؟", "expected_doc": "doc-benefits", "expected_clause_no": "3", "answerable": true}
+{"q_id": "g11", "question": "پاداش پایان سال چگونه محاسبه می‌شود؟", "expected_doc": "doc-benefits", "expected_clause_no": "4", "answerable": true}
+{"q_id": "g12", "question": "مزایای رفاهی شامل چه مواردی است؟", "expected_doc": "doc-benefits", "expected_clause_no": "1", "answerable": true}
+{"q_id": "g13", "question": "سیاست دورکاری چند روز در هفته است؟", "expected_doc": null, "expected_clause_no": null, "answerable": false}
+{"q_id": "g14", "question": "کمک هزینه بازنشستگی چگونه محاسبه می‌شود؟", "expected_doc": null, "expected_clause_no": null, "answerable": false}
+{"q_id": "g15", "question": "ساعت کاری شعب در ماه رمضان چیست؟", "expected_doc": null, "expected_clause_no": null, "answerable": false}
