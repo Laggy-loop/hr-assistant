@@ -17,7 +17,9 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # PG18+ convention: mount /var/lib/postgresql (not .../data) so pg_upgrade works (see
+      # docker-library/postgres#37). Image tag checked 2026-11-19.
+      - pgdata:/var/lib/postgresql
       - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hr_assistant} -d ${POSTGRES_DB:-hr_assistant}"]

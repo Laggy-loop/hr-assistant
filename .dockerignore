@@ -1,0 +1,30 @@
+# Docker build context excludes (context is the repo root for both images).
+
+# Host-installed dependencies must never leak into images (Windows shims break Linux containers).
+frontend/node_modules
+frontend/dist
+frontend/coverage
+
+# Python artifacts
+.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+# Local data, secrets, tooling — never enter an image
+.env
+.env.*
+.git
+.serena
+.zcode
+zcode-hr-assistant-setup
+_extract_hr
+qdrant-data
+data/synthetic/generated
+
+# Docs are not needed in images
+docs
+*.md
+!README.md

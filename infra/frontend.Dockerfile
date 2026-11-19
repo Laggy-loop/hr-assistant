@@ -1,7 +1,9 @@
 # Frontend container: Node dev server (Vite). For the demo, dev server is fine;
 # a production build (nginx) can be added later without changing the compose contract.
 
-FROM node:22-slim
+# node:22-slim layers were corrupted on first extraction (low-memory machine, 2026-11-19);
+# alpine uses a different, verified layer set.
+FROM node:22-alpine
 
 WORKDIR /app
 
