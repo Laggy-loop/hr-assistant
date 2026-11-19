@@ -1,13 +1,15 @@
 """Seed demo people into the DB from the synthetic generator's people.json.
 
-Idempotent (upsert). Needed before POST /chat: question.asker_pid has a FK to
-person. Run:  uv run python -m backend.db.seed_demo
+Idempotent (Postgres ON CONFLICT DO NOTHING). Needed before POST /chat:
+question.asker_pid has a FK to person. Run:  uv run python -m backend.db.seed_demo
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from backend.api.settings import get_settings
 from backend.db.models import Person, PersonIdentity, Team
@@ -20,15 +22,15 @@ def seed(engine=None, people_path: Path = PEOPLE_PATH) -> int:
     engine = engine or make_engine(get_settings().database_url)
     people = json.loads(people_path.read_text(encoding="utf-8"))
     with engine.begin() as conn:
-        teams = {p["team_id"] for p in people if p["team_id"]}
-        for team in sorted(teams):
+        for team in sorted({p["team_id"] for p in people if p["team_id"]}):
             conn.execute(
-                Team.__table__.insert().prefix_with("OR IGNORE")
-                .values(id=team, name="تیم عملیات" if team == "t-ops" else team)
+                pg_insert(Team.__table__).on_conflict_do_nothing().values(
+                    id=team, name="تیم عملیات" if team == "t-ops" else team
+                )
             )
         for p in people:
             conn.execute(
-                Person.__table__.insert().prefix_with("OR IGNORE").values(
+                pg_insert(Person.__table__).on_conflict_do_nothing().values(
                     pid=p["pid"], role=p["role"], team_id=p["team_id"],
                     manager_pid=None,  # resolved below after all rows exist
                     sensitivity=p["sensitivity"], status=p["status"],
@@ -36,7 +38,7 @@ def seed(engine=None, people_path: Path = PEOPLE_PATH) -> int:
                 )
             )
             conn.execute(
-                PersonIdentity.__table__.insert().prefix_with("OR IGNORE").values(
+                pg_insert(PersonIdentity.__table__).on_conflict_do_nothing().values(
                     pid=p["pid"], display_name=p["display_name"]
                 )
             )
