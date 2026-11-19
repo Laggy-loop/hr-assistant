@@ -1,0 +1,38 @@
+# --- Secrets & local environment (never commit) ---
+.env
+.env.local
+.env.*.local
+
+# --- Editor / agent tooling (not project content) ---
+.serena/
+.zcode/
+.idea/
+.vscode/
+
+# --- Setup packs & scratch folders (not part of the product repo) ---
+zcode-hr-assistant-setup/
+_extract_hr/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.db
+
+# --- Node / frontend ---
+node_modules/
+dist/
+coverage/
+*.local
+
+# --- Data artifacts generated at runtime (keep the dirs, ignore contents) ---
+data/synthetic/generated/
+qdrant-data/
+
+# --- OS junk ---
+Thumbs.db
+.DS_Store
