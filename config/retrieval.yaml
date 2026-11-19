@@ -20,5 +20,14 @@ retrieval:
     enabled: false     # DEMO_DEFAULT — off in the prototype until retrieval eval justifies it
 
 embedding:
-  model: "BGE-M3"      # per BUILD-SPEC; provider/endpoint from env, never hard-coded
-  # Dimension and batch size are set when the provider is wired (M1/M2).
+  # BUILD-SPEC names BGE-M3; fastembed (ONNX CPU) does not ship it, so the
+  # spec's named alternative intfloat/multilingual-e5-large is used — see
+  # docs/decisions/ADR-0002-embedding-e5-fastembed.md. Override via EMBED_MODEL.
+  model: "intfloat/multilingual-e5-large"   # 1024-dim dense
+  dim: 1024
+
+eval:
+  # AT-F1-01: gold clause must appear in the top results. Target is a
+  # DEMO_DEFAULT — not validated; calibrate in pilot.
+  target_hit_rate: 1.0
+  top_k: 8

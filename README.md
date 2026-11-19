@@ -14,8 +14,8 @@ Prerequisites: **Docker Desktop** (WSL2 backend), **GNU make** (via Chocolatey o
 ```bash
 make setup   # uv sync (backend deps) + npm install (frontend deps)
 make dev     # docker compose up: api + frontend + postgres(pgvector)
-make test    # backend pytest suite
-make eval    # F1/F2 eval suites (from M2)
+make test    # backend pytest suite (unit tests use mock embeddings)
+make eval    # F1 retrieval eval (AT-F1-01) with real e5 embeddings — needs make dev
 make demo    # guided demo script (from M7)
 ```
 

@@ -9,6 +9,7 @@ license = { text = "Proprietary" }
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.115",
+    "fastembed>=0.9.1",
     "hazm>=0.12.1",
     "pgvector>=0.5.1",
     "psycopg[binary]>=3.3.9",

@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
-# Eval suites (golden F1 retrieval/answer, F2 scenario checks) — available from M2.
+# F1/F2 eval suites. M2: AT-F1-01 retrieval eval (real embeddings, needs compose DB).
 set -euo pipefail
 
-echo "make eval: not implemented yet."
-echo "The F1 retrieval eval arrives with milestone M2 (AT-F1-01), F2 scenario evals with M4."
-exit 0
+export PATH="$PATH:/c/Program Files/Docker/Docker/resources/bin:/c/ProgramData/chocolatey/bin"
+
+if ! docker info >/dev/null 2>&1; then
+  echo "ERROR: Docker engine is not running — the retrieval eval needs the compose Postgres." >&2
+  echo "Run 'make dev' first (or start Docker Desktop), then retry." >&2
+  exit 1
+fi
+
+echo "== F1 retrieval eval (AT-F1-01) =="
+uv run python eval/eval_f1_retrieval.py

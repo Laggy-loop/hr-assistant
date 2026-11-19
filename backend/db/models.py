@@ -13,6 +13,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    Computed,
     Date,
     DateTime,
     ForeignKey,
@@ -21,8 +22,9 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import ForeignKeyConstraint
 
 BGE_M3_DENSE_DIM = 1024
 
@@ -64,25 +66,37 @@ class PersonIdentity(Base):
 
 
 class Document(Base):
-    # status: active|superseded (FR-03 version handling)
+    # One row PER VERSION (FR-03 keeps superseded versions for audit), so the
+    # PK is composite: (doc_id, version). status: active|superseded.
     __tablename__ = "document"
 
     doc_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    version: Mapped[str] = mapped_column(String(16), primary_key=True)
     title: Mapped[str] = mapped_column(String(300))
     doc_type: Mapped[str] = mapped_column(String(64))  # leave|insurance|benefits|minutes|other
-    version: Mapped[str] = mapped_column(String(16))
     effective_date: Mapped[date] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(16), default="active")
 
 
 class Chunk(Base):
+    # version column + composite FK to document (doc rows are per-version, FR-03).
     __tablename__ = "chunk"
+    __table_args__ = (
+        ForeignKeyConstraint(["doc_id", "version"], ["document.doc_id", "document.version"]),
+    )
 
     chunk_id: Mapped[str] = mapped_column(String(80), primary_key=True)
-    doc_id: Mapped[str] = mapped_column(ForeignKey("document.doc_id"))
+    doc_id: Mapped[str] = mapped_column(String(64))
+    version: Mapped[str] = mapped_column(String(16))
     clause_no: Mapped[str] = mapped_column(String(32))
     text: Mapped[str] = mapped_column(Text)
     text_normalized: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Generated lexical column ('simple' config) + GIN index — see migration 0002.
+    text_tsv: Mapped[str | None] = mapped_column(
+        TSVECTOR,
+        Computed("to_tsvector('simple', coalesce(text_normalized, ''))", persisted=True),
+        nullable=True,
+    )
     embedding: Mapped[list[float]] = mapped_column(Vector(BGE_M3_DENSE_DIM), nullable=True)
 
 

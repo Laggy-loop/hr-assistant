@@ -109,15 +109,15 @@ def test_person_roundtrip_with_vector(migrated_db: str) -> None:
     with Session() as s:
         p = Person(pid="p-test00000000001", role="employee", sensitivity="normal", status="formal")
         d = Document(
-            doc_id="doc-test1", title="آیین‌نامه آزمایشی", doc_type="leave",
-            version="v1", effective_date="2026-01-01", status="active",
+            doc_id="doc-test1", version="v1", title="آیین‌نامه آزمایشی", doc_type="leave",
+            effective_date="2026-01-01", status="active",
         )
         # No ORM relationships are declared, so flush parents explicitly
         # (default flush is alphabetical by mapper, chunk before document).
         s.add_all([p, d])
         s.flush()
         vec = [0.01] * 1024
-        c = Chunk(chunk_id="ch-test1", doc_id="doc-test1", clause_no="1",
+        c = Chunk(chunk_id="ch-test1", doc_id="doc-test1", version="v1", clause_no="1",
                   text="ماده ۱", text_normalized="ماده 1", embedding=vec)
         s.add(c)
         s.commit()

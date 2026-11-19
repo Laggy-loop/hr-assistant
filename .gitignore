@@ -32,6 +32,7 @@ coverage/
 # --- Data artifacts generated at runtime (keep the dirs, ignore contents) ---
 data/synthetic/generated/
 qdrant-data/
+.cache/
 
 # --- OS junk ---
 Thumbs.db
