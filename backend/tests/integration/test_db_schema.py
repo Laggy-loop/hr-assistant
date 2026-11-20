@@ -7,9 +7,9 @@ BUILD-SPEC §3 tables exist, and the chunk embedding column is pgvector.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
-from pathlib import Path
 from sqlalchemy import create_engine, inspect, text
 
 EXPECTED_TABLES = {
