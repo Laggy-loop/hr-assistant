@@ -45,13 +45,13 @@ jobs:
         run: |
           cd backend && uv run mypy
       - name: Unit tests
-        run: uv run --project backend pytest tests/unit
+        run: uv run --project backend pytest backend/tests/unit
       - name: Integration tests (DB + fake LLM)
-        run: uv run --project backend pytest tests/integration
+        run: uv run --project backend pytest backend/tests/integration
       - name: Contract tests
-        run: uv run --project backend pytest tests/contract
+        run: uv run --project backend pytest backend/tests/contract
       - name: Data generator tests
-        run: uv run --project backend pytest ../data/tests
+        run: uv run --project backend pytest data/tests
 
   frontend:
     runs-on: ubuntu-latest
