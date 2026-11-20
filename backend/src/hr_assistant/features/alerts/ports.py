@@ -1,22 +1,15 @@
 """Ports for the alerts (F2) feature — extension points (PLATFORM-STANDARDS §2.2).
 
-Implementations arrive with M4 (SyntheticSource, ClickUpSource stub).
+Implementations: SyntheticSource (M4), ClickUpSource read-only stub (M4);
+minutes parsing feeds participation events through the same port.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Protocol
 
-
-@dataclass(frozen=True)
-class SignalEvent:
-    pid: str
-    signal: Literal["task_slip", "meeting_participation", "checkin_observation", "leave"]
-    source: str
-    occurred_at: datetime
-    value: dict
+from hr_assistant.features.alerts.domain.entities import SignalEvent
 
 
 class SignalSource(Protocol):
