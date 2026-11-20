@@ -18,9 +18,9 @@ Decisions implemented here (documented, not silently):
 from __future__ import annotations
 
 from collections import defaultdict
-from pathlib import Path
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, cast
 
 from sqlalchemy import select
@@ -407,7 +407,9 @@ def _ingest_synthetic_minutes(
     from hr_assistant.core.settings import REPO_ROOT
     from hr_assistant.features.alerts.adapters.minutes_ingest import ingest_minutes_corpus
 
-    generated = Path(generated_dir) if generated_dir else (REPO_ROOT / "data" / "synthetic" / "generated")
+    generated = (
+        Path(generated_dir) if generated_dir else (REPO_ROOT / "data" / "synthetic" / "generated")
+    )
     people_path = generated / "people.json"
     minutes_dir = generated / "minutes"
     if not people_path.exists() or not minutes_dir.exists():
