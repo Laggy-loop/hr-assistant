@@ -53,8 +53,9 @@ def _alembic_cfg():
     from alembic import config as alembic_config
 
     os.environ["DATABASE_URL"] = _db_url()
-    cfg = alembic_config.Config("alembic.ini")
-    cfg.set_main_option("script_location", "migrations")
+    backend_dir = Path(__file__).parents[2]
+    cfg = alembic_config.Config(str(backend_dir / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_dir / "migrations"))
     return cfg
 
 

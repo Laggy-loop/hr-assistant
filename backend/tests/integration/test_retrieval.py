@@ -41,8 +41,9 @@ pytestmark = pytest.mark.skipif(not _db_up(), reason="compose Postgres not reach
 
 @pytest.fixture(scope="module")
 def migrated_engine(tmp_path_factory):
-    cfg = alembic_config.Config(str(Path(__file__).parents[2] / "alembic.ini"))
-    cfg.set_main_option("script_location", str(Path(__file__).parents[2] / "migrations"))
+    backend_dir = Path(__file__).parents[2]
+    cfg = alembic_config.Config(str(backend_dir / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_dir / "migrations"))
     # Upgrade to head and LEAVE the shared dev DB at head (no downgrade teardown —
     # the compose DB doubles as the demo DB; synthetic-only data).
     alembic_command.upgrade(cfg, "head")
