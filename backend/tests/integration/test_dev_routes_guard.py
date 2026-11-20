@@ -44,5 +44,6 @@ def test_meta_reports_enabled_features() -> None:
     client = TestClient(create_app(PILOT))
     meta = client.get("/api/v1/meta").json()
     assert meta["env"] == "pilot"
-    assert meta["enabled_features"] == ["qa"]  # alerts flag defaults OFF until M4
+    # qa always on in the prototype; alerts enabled since M4 (config/flags.yaml)
+    assert meta["enabled_features"] == ["qa", "alerts"]
     assert "version" in meta and "env" in meta

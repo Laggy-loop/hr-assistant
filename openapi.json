@@ -119,6 +119,30 @@
         "title": "Citation",
         "type": "object"
       },
+      "FeedbackRequest": {
+        "properties": {
+          "by_pid": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "By Pid",
+            "type": "string"
+          },
+          "label": {
+            "enum": [
+              "useful",
+              "not_relevant"
+            ],
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "by_pid"
+        ],
+        "title": "FeedbackRequest",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -130,6 +154,28 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "RecomputeResponse": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "created_alerts": {
+            "title": "Created Alerts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created_alerts",
+          "alerts"
+        ],
+        "title": "RecomputeResponse",
         "type": "object"
       },
       "ValidationError": {
@@ -180,6 +226,82 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/alerts/recompute": {
+      "post": {
+        "operationId": "recompute_api_v1_alerts_recompute_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecomputeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recompute",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/{alert_id}/feedback": {
+      "post": {
+        "description": "Manager/HR feedback on an alert (FR-11) — persisted and visible to HR\n(AT-F2-07). RBAC on who may give it lands with M5.",
+        "operationId": "feedback_api_v1_alerts__alert_id__feedback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Feedback Api V1 Alerts  Alert Id  Feedback Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Feedback",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
     "/api/v1/meta": {
       "get": {
         "operationId": "meta_api_v1_meta_get",
