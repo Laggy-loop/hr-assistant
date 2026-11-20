@@ -33,7 +33,11 @@ def generated(tmp_path_factory) -> dict[str, Path]:
 
 
 def _jsonl(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
 
 
 def _docx_text(path: Path) -> list[str]:
@@ -41,6 +45,7 @@ def _docx_text(path: Path) -> list[str]:
 
 
 # --- determinism -------------------------------------------------------------
+
 
 def test_json_outputs_identical_across_runs(generated) -> None:
     o1, o2 = generated["out1"], generated["out2"]
@@ -53,10 +58,17 @@ def test_json_outputs_identical_across_runs(generated) -> None:
 
 def test_docx_text_identical_across_runs(generated) -> None:
     o1, o2 = generated["out1"], generated["out2"]
-    for rel in ("policies/doc-leave-v1.docx", "policies/doc-leave-v2.docx",
-                "policies/doc-insurance-v1.docx", "policies/doc-benefits-v2.docx",
-                "minutes/meeting-2026-W34.docx", "minutes/meeting-2026-W45.docx"):
-        assert _docx_text(o1 / rel) == _docx_text(o2 / rel), f"{rel} text is not deterministic"
+    for rel in (
+        "policies/doc-leave-v1.docx",
+        "policies/doc-leave-v2.docx",
+        "policies/doc-insurance-v1.docx",
+        "policies/doc-benefits-v2.docx",
+        "minutes/meeting-2026-W34.docx",
+        "minutes/meeting-2026-W45.docx",
+    ):
+        assert _docx_text(o1 / rel) == _docx_text(o2 / rel), (
+            f"{rel} text is not deterministic"
+        )
 
 
 def test_weekly_count_matches_spec(generated) -> None:
@@ -67,8 +79,12 @@ def test_weekly_count_matches_spec(generated) -> None:
 
 # --- fixture semantics -------------------------------------------------------
 
+
 def test_people_fixture_semantics(generated) -> None:
-    people = {p["internal_id"]: p for p in json.loads((generated["out1"] / "people.json").read_text("utf-8"))}
+    people = {
+        p["internal_id"]: p
+        for p in json.loads((generated["out1"] / "people.json").read_text("utf-8"))
+    }
     assert people["mgr"]["role"] == "manager"
     assert people["new"]["sensitivity"] == "low"  # non-critical -> tier A
     assert people["inf"]["status"] == "informal"  # no personal record scenario (FR-05)
@@ -109,12 +125,14 @@ def test_ctrl_is_stable(generated) -> None:
 
 def test_new_slip_rate_rises(generated) -> None:
     tasks = _jsonl(generated["out1"] / "tasks.jsonl")
-    people = {p["internal_id"]: p for p in json.loads((generated["out1"] / "people.json").read_text("utf-8"))}
+    people = {
+        p["internal_id"]: p
+        for p in json.loads((generated["out1"] / "people.json").read_text("utf-8"))
+    }
     pid = people["new"]["pid"]
     own = [t for t in tasks if t["assignee_pid"] == pid]
     by_week = {}
     for t in own:
-        week_idx = (t["due_date"][:10])
         by_week.setdefault(t["due_date"], []).append(t["status"] == "overdue")
     early = [x for k in sorted(by_week)[1:4] for x in by_week[k]]
     late = [x for k in sorted(by_week)[-4:] for x in by_week[k]]
@@ -127,7 +145,10 @@ def test_mgr_drifts_on_multiple_signals(generated) -> None:
     assert sum(weeks[:6]) > sum(weeks[6:])
     # signal 2: task slip rises
     tasks = _jsonl(generated["out1"] / "tasks.jsonl")
-    people = {p["internal_id"]: p for p in json.loads((generated["out1"] / "people.json").read_text("utf-8"))}
+    people = {
+        p["internal_id"]: p
+        for p in json.loads((generated["out1"] / "people.json").read_text("utf-8"))
+    }
     own = [t for t in tasks if t["assignee_pid"] == people["mgr"]["pid"]]
     by_date = {}
     for t in own:
@@ -137,6 +158,7 @@ def test_mgr_drifts_on_multiple_signals(generated) -> None:
 
 
 # --- policy documents --------------------------------------------------------
+
 
 def _clauses(path: Path) -> dict[str, str]:
     out: dict[str, str] = {}
@@ -153,13 +175,17 @@ def test_v2_differs_in_exactly_one_clause(generated, doc_id: str) -> None:
     v2 = _clauses(generated["out1"] / "policies" / f"{doc_id}-v2.docx")
     assert set(v1) == set(v2)  # same clause numbers
     diff = [no for no in v1 if v1[no] != v2[no]]
-    assert len(diff) == 1, f"{doc_id}: v1/v2 must differ in exactly one clause (AT-F1-04), got {diff}"
+    assert len(diff) == 1, (
+        f"{doc_id}: v1/v2 must differ in exactly one clause (AT-F1-04), got {diff}"
+    )
 
 
 def test_golden_items_reference_existing_clauses(generated) -> None:
     golden = _jsonl(generated["golden1"])
-    clauses = {doc: _clauses(generated["out1"] / "policies" / f"{doc}-v1.docx")
-               for doc in ("doc-leave", "doc-insurance", "doc-benefits")}
+    clauses = {
+        doc: _clauses(generated["out1"] / "policies" / f"{doc}-v1.docx")
+        for doc in ("doc-leave", "doc-insurance", "doc-benefits")
+    }
     answerable = [g for g in golden if g["answerable"]]
     assert len(answerable) >= 10
     assert sum(1 for g in golden if not g["answerable"]) >= 3  # out-of-corpus present

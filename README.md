@@ -12,11 +12,14 @@ Prototype scope: F1 + F2 + a minimal alerts view. See [docs/BUILD-SPEC.md](docs/
 Prerequisites: **Docker Desktop** (WSL2 backend), **GNU make** (via Chocolatey on Windows), **uv**, **Node.js 20+**.
 
 ```bash
-make setup   # uv sync (backend deps) + npm install (frontend deps)
-make dev     # docker compose up: api + frontend + postgres(pgvector)
-make test    # backend pytest suite (unit tests use mock embeddings)
-make eval    # F1 retrieval eval (AT-F1-01) with real e5 embeddings — needs make dev
-make demo    # guided demo script (from M7)
+make setup    # uv sync (backend) + npm install (frontend)
+make dev      # compose up: api + frontend + postgres(pgvector)
+make test     # unit + integration + contract (fake LLM, mock embeddings)
+make eval     # AT-F1-01 retrieval eval with real e5 embeddings — needs make dev
+make lint     # ruff + format + import boundaries
+make typecheck
+make seed     # (re)seed demo people | make reset (dev-only rebuild)
+make demo     # guided demo script (from M7)
 ```
 
 After `make dev`:
@@ -32,15 +35,31 @@ Health check: `curl http://localhost:8000/health` → `{"status":"ok",...}`
 ## Repository layout
 
 ```
-backend/           FastAPI app, DB layer (M1), RAG pipeline (M2-M3), signals engine (M4), LLM adapter + graphs (M6)
-frontend/          React + TypeScript + Vite + Tailwind, RTL, all Persian strings in src/i18n/fa.ts
-infra/             docker-compose.yml (api, frontend, postgres+pgvector), Dockerfiles
-config/            YAML config; every numeric value is DEMO_DEFAULT (not validated; calibrate in pilot)
-data/synthetic/    Seeded synthetic data generator (M1): people, timelines, policy docx, minutes, golden set
-eval/              Golden set + eval scripts (M2)
-docs/              BUILD-SPEC, PRD (fa), QUESTIONS (open decisions — agents never resolve), decisions/ (ADRs)
-hr-domain-knowledge/  Persian HR domain pack (seed corpus material for F1)
-scripts/           Shell scripts behind the Makefile targets
+backend/
+  migrations/            Alembic (forward-only)
+  src/hr_assistant/
+    core/                settings, errors, logging, Clock, ids/pseudonymization, Persian text util, i18n
+    platform/            db, LLM adapter (+ fake/anthropic/openai_compat), feature registry, events
+    features/
+      qa/                F1: domain (fusion + citation verify), ports, service, adapters, api, schemas, public
+      alerts/            F2 (populated in M4/M5); ports.py defines SignalSource
+      _template/         skeleton for new features (§2.3)
+    api/                 app factory (feature mounting under /api/v1), meta, guarded /dev/*
+    main.py
+  tests/                 unit/ integration/ contract/
+frontend/
+  src/app/               shell, entry; nav built from the feature registry + /api/v1/meta
+  src/shared/            typed API client (generated from openapi.json), i18n/fa.ts, ui tokens
+  src/features/          chat/, _template/ (per-feature views)
+  src/console/           Test Console (dev/test/demo only, §6.2)
+infra/                   docker-compose.yml, Dockerfiles, postgres-init
+config/                  app.yaml, signals.yaml, retrieval.yaml, flags.yaml (all DEMO_DEFAULT)
+data/synthetic/          seeded synthetic generator (M1): people, timelines, policy docx, minutes
+eval/                    golden set, eval scripts, demo_f1
+docs/                    BUILD-SPEC, PLATFORM-STANDARDS, PRD (fa), QUESTIONS, decisions/ (ADRs), runbook
+hr-domain-knowledge/     Persian HR domain pack (seed corpus material for F1)
+scripts/                 shell scripts behind the Makefile targets
+.github/workflows/       CI (lint, typecheck, boundaries, tests, frontend build, consistency)
 ```
 
 ## Hard rules (from AGENTS.md — read it first)
@@ -54,7 +73,7 @@ scripts/           Shell scripts behind the Makefile targets
 7. **Hybrid transparency** — employees see the notice + their data categories; alert details are manager/HR/CEO only.
 8. Deviations from spec → short ADR in `docs/decisions/`.
 
-Persian text lives **only** in `frontend/src/i18n/fa.ts` and `backend/i18n/fa.py`. Code, comments, commits: English.
+Persian text lives **only** in `frontend/src/shared/i18n/fa.ts` and `backend/src/hr_assistant/core/i18n/fa.py`. Code, comments, commits: English.
 
 ## Development notes (Windows)
 

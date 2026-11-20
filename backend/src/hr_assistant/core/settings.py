@@ -1,0 +1,45 @@
+"""Application settings (core layer: no feature/platform imports)."""
+
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[4]  # backend/src/hr_assistant/core/settings.py
+DEFAULT_CONFIG_DIR = REPO_ROOT / "config"
+
+VALID_ENVS = ("dev", "test", "demo", "pilot")
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "HR Assistant"
+    version: str = "0.1.0-alpha"
+    environment: str = "development"  # dev | test | demo | pilot (§5.1 PLATFORM-STANDARDS)
+
+    # Local-dev default matches infra/docker-compose.yml; overridden via env in deployment.
+    database_url: str = "postgresql://hr_assistant:hr_assistant_dev@localhost:5432/hr_assistant"
+
+    log_level: str = "INFO"
+    config_dir: str = str(DEFAULT_CONFIG_DIR)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+def load_tunable(relative_path: str) -> dict:
+    """Load a tunable YAML from the config dir (CONFIG_DIR env, default repo config/)."""
+    import yaml
+
+    override = os.environ.get("CONFIG_DIR")
+    base = Path(override) if override else Path(get_settings().config_dir)
+    path = base / relative_path
+    if not path.exists():
+        return {}
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}

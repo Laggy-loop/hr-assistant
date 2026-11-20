@@ -1,0 +1,33 @@
+# Import-boundary contracts (PLATFORM-STANDARDS §1 dependency rules).
+# Run: uv run --project backend lint-imports --config .importlinter
+# Rationale and tool choice: docs/decisions/ADR-0003-repo-tooling.md
+
+[importlinter]
+root_package = hr_assistant
+
+[importlinter:contract:layers]
+name = features depend on platform, platform on core (never reversed)
+type = layers
+layers =
+    hr_assistant.features
+    hr_assistant.platform
+    hr_assistant.core
+
+[importlinter:contract:feature-independence]
+name = features never import each other (cross-feature use = public.py or events)
+type = independence
+modules =
+    hr_assistant.features.qa
+    hr_assistant.features.alerts
+    hr_assistant.features._template
+ignore_imports =
+    hr_assistant.features.registry -> hr_assistant.features.alerts.module
+    hr_assistant.features.registry -> hr_assistant.features.qa.module
+
+[importlinter:contract:no-feature-into-api]
+name = features must not import the api composition layer
+type = forbidden
+source_modules =
+    hr_assistant.features
+forbidden_modules =
+    hr_assistant.api

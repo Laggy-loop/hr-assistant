@@ -28,14 +28,15 @@ from pathlib import Path
 from typing import Any
 
 from docx import Document as DocxDocument
-
-from backend.agents.pseudonym import pseudonymize
+from hr_assistant.core.ids import pseudonymize
 
 # --- DEMO_DEFAULT constants (not validated; calibrate in pilot) -------------
 SEED_DEFAULT = 42
-N_WEEKS = 12                       # DEMO_DEFAULT — not validated; calibrate in pilot
-ANCHOR_MONDAY = date(2026, 11, 2)  # last week-start of the synthetic timeline (fixed for determinism)
-TASKS_PER_PERSON_PER_WEEK = 4      # DEMO_DEFAULT — not validated; calibrate in pilot
+N_WEEKS = 12  # DEMO_DEFAULT — not validated; calibrate in pilot
+ANCHOR_MONDAY = date(
+    2026, 11, 2
+)  # last week-start of the synthetic timeline (fixed for determinism)
+TASKS_PER_PERSON_PER_WEEK = 4  # DEMO_DEFAULT — not validated; calibrate in pilot
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO_ROOT / "data" / "synthetic" / "generated"
@@ -46,22 +47,86 @@ DEFAULT_GOLDEN = REPO_ROOT / "eval" / "golden_f1.jsonl"
 TEAM_OPS = "t-ops"
 
 PEOPLE: list[dict[str, Any]] = [
-    {"internal_id": "intro", "display_name": "سارا محمودی", "role": "employee", "team": TEAM_OPS,
-     "manager": "mgr", "sensitivity": "normal", "status": "formal", "start_week": 0},
-    {"internal_id": "talk", "display_name": "امیر رستمی", "role": "employee", "team": TEAM_OPS,
-     "manager": "mgr", "sensitivity": "normal", "status": "formal", "start_week": 0},
-    {"internal_id": "new", "display_name": "نگین کاظمی", "role": "employee", "team": TEAM_OPS,
-     "manager": "mgr", "sensitivity": "low", "status": "formal", "start_week": 8},
-    {"internal_id": "mgr", "display_name": "حسین الهی", "role": "manager", "team": TEAM_OPS,
-     "manager": None, "sensitivity": "high", "status": "formal", "start_week": 0},
-    {"internal_id": "ctrl", "display_name": "مریم فرهادی", "role": "employee", "team": TEAM_OPS,
-     "manager": "mgr", "sensitivity": "normal", "status": "formal", "start_week": 0},
-    {"internal_id": "inf", "display_name": "علی صادقی", "role": "employee", "team": TEAM_OPS,
-     "manager": "mgr", "sensitivity": "normal", "status": "informal", "start_week": 0},
-    {"internal_id": "hr", "display_name": "روبینا تهرانی", "role": "hr", "team": None,
-     "manager": None, "sensitivity": "normal", "status": "formal", "start_week": 0},
-    {"internal_id": "ceo", "display_name": "فرهاد نیک‌پور", "role": "ceo", "team": None,
-     "manager": None, "sensitivity": "normal", "status": "formal", "start_week": 0},
+    {
+        "internal_id": "intro",
+        "display_name": "سارا محمودی",
+        "role": "employee",
+        "team": TEAM_OPS,
+        "manager": "mgr",
+        "sensitivity": "normal",
+        "status": "formal",
+        "start_week": 0,
+    },
+    {
+        "internal_id": "talk",
+        "display_name": "امیر رستمی",
+        "role": "employee",
+        "team": TEAM_OPS,
+        "manager": "mgr",
+        "sensitivity": "normal",
+        "status": "formal",
+        "start_week": 0,
+    },
+    {
+        "internal_id": "new",
+        "display_name": "نگین کاظمی",
+        "role": "employee",
+        "team": TEAM_OPS,
+        "manager": "mgr",
+        "sensitivity": "low",
+        "status": "formal",
+        "start_week": 8,
+    },
+    {
+        "internal_id": "mgr",
+        "display_name": "حسین الهی",
+        "role": "manager",
+        "team": TEAM_OPS,
+        "manager": None,
+        "sensitivity": "high",
+        "status": "formal",
+        "start_week": 0,
+    },
+    {
+        "internal_id": "ctrl",
+        "display_name": "مریم فرهادی",
+        "role": "employee",
+        "team": TEAM_OPS,
+        "manager": "mgr",
+        "sensitivity": "normal",
+        "status": "formal",
+        "start_week": 0,
+    },
+    {
+        "internal_id": "inf",
+        "display_name": "علی صادقی",
+        "role": "employee",
+        "team": TEAM_OPS,
+        "manager": "mgr",
+        "sensitivity": "normal",
+        "status": "informal",
+        "start_week": 0,
+    },
+    {
+        "internal_id": "hr",
+        "display_name": "روبینا تهرانی",
+        "role": "hr",
+        "team": None,
+        "manager": None,
+        "sensitivity": "normal",
+        "status": "formal",
+        "start_week": 0,
+    },
+    {
+        "internal_id": "ceo",
+        "display_name": "فرهاد نیک‌پور",
+        "role": "ceo",
+        "team": None,
+        "manager": None,
+        "sensitivity": "normal",
+        "status": "formal",
+        "start_week": 0,
+    },
 ]
 
 # Participation (statements per meeting) per week index — the behavioural
@@ -99,8 +164,20 @@ TASK_SLIP_P: dict[str, list[float]] = {
 CHECKIN_OBSERVATIONS: dict[str, list[str]] = {
     # manager -> member weekly observation label (enum: positive|neutral|concerning)
     "intro": ["neutral"] * N_WEEKS,
-    "talk": ["positive", "positive", "positive", "positive", "neutral", "neutral",
-             "neutral", "concerning", "concerning", "concerning", "concerning", "concerning"],
+    "talk": [
+        "positive",
+        "positive",
+        "positive",
+        "positive",
+        "neutral",
+        "neutral",
+        "neutral",
+        "concerning",
+        "concerning",
+        "concerning",
+        "concerning",
+        "concerning",
+    ],
     "new": [None] * 8 + ["neutral", "concerning", "concerning", "concerning"],
     "ctrl": ["positive"] * N_WEEKS,
     "inf": ["neutral"] * N_WEEKS,
@@ -110,8 +187,14 @@ CHECKIN_OBSERVATIONS: dict[str, list[str]] = {
 HR_CHECKIN_ON_MGR: list[str] = [None] * 9 + ["concerning", "concerning", "concerning"]
 
 CHECKIN_NOTES: dict[str, list[str]] = {
-    "talk": ["انرژی جلسه را بالا می‌برد", "همکاری تیمی خوب", "امروز کم‌حرف‌تر بود",
-             "در تسک‌ها کند شده", "پاسخ‌هایش کوتاه شده", "به‌نظر درگیر مسئله‌ای شخصی است"],
+    "talk": [
+        "انرژی جلسه را بالا می‌برد",
+        "همکاری تیمی خوب",
+        "امروز کم‌حرف‌تر بود",
+        "در تسک‌ها کند شده",
+        "پاسخ‌هایش کوتاه شده",
+        "به‌نظر درگیر مسئله‌ای شخصی است",
+    ],
     "new": ["یادگیری سریع", "روی تسک‌ها عقب است", "نیاز به همراهی بیشتر دارد"],
     "mgr": ["فشار کاری بالا", "تمرکزش پراکنده‌تر شده", "در جلسه‌ها حواسش پرت است"],
 }
@@ -193,37 +276,112 @@ POLICIES: dict[str, dict[str, Any]] = {
 }
 
 GOLDEN_ITEMS: list[dict[str, Any]] = [
-    {"q_id": "g01", "question": "سهمیه مرخصی استحقاقی سالانه چند روز است؟",
-     "expected_doc": "doc-leave", "expected_clause_no": "3", "answerable": True},
-    {"q_id": "g02", "question": "برای مرخصی استعلاجی چه مدرکی لازم است؟",
-     "expected_doc": "doc-leave", "expected_clause_no": "4", "answerable": True},
-    {"q_id": "g03", "question": "مرخصی بدون حقوق حداکثر چند روز است و تمدیدش چطور است؟",
-     "expected_doc": "doc-leave", "expected_clause_no": "5", "answerable": True},
-    {"q_id": "g04", "question": "درخواست مرخصی چند روز قبل باید ثبت شود؟",
-     "expected_doc": "doc-leave", "expected_clause_no": "6", "answerable": True},
-    {"q_id": "g05", "question": "در شرایط اضطراری مرخصی یک روزه چه رویه‌ای دارد؟",
-     "expected_doc": "doc-leave", "expected_clause_no": "7", "answerable": True},
-    {"q_id": "g06", "question": "این آیین‌نامه برای همکاران پیمانی هم اعمال می‌شود؟",
-     "expected_doc": "doc-leave", "expected_clause_no": "2", "answerable": True},
-    {"q_id": "g07", "question": "سهم شرکت از حق بیمه تکمیلی چند درصد است؟",
-     "expected_doc": "doc-insurance", "expected_clause_no": "4", "answerable": True},
-    {"q_id": "g08", "question": "بیمه تکمیلی برای فرزندان تا چه زمانی ادامه دارد؟",
-     "expected_doc": "doc-insurance", "expected_clause_no": "3", "answerable": True},
-    {"q_id": "g09", "question": "چه کسانی مشمول بیمه تکمیلی گروهی می‌شوند؟",
-     "expected_doc": "doc-insurance", "expected_clause_no": "1", "answerable": True},
-    {"q_id": "g10", "question": "کمک هزینه سفر چند بار در سال پرداخت می‌شود؟",
-     "expected_doc": "doc-benefits", "expected_clause_no": "3", "answerable": True},
-    {"q_id": "g11", "question": "پاداش پایان سال چگونه محاسبه می‌شود؟",
-     "expected_doc": "doc-benefits", "expected_clause_no": "4", "answerable": True},
-    {"q_id": "g12", "question": "مزایای رفاهی شامل چه مواردی است؟",
-     "expected_doc": "doc-benefits", "expected_clause_no": "1", "answerable": True},
+    {
+        "q_id": "g01",
+        "question": "سهمیه مرخصی استحقاقی سالانه چند روز است؟",
+        "expected_doc": "doc-leave",
+        "expected_clause_no": "3",
+        "answerable": True,
+    },
+    {
+        "q_id": "g02",
+        "question": "برای مرخصی استعلاجی چه مدرکی لازم است؟",
+        "expected_doc": "doc-leave",
+        "expected_clause_no": "4",
+        "answerable": True,
+    },
+    {
+        "q_id": "g03",
+        "question": "مرخصی بدون حقوق حداکثر چند روز است و تمدیدش چطور است؟",
+        "expected_doc": "doc-leave",
+        "expected_clause_no": "5",
+        "answerable": True,
+    },
+    {
+        "q_id": "g04",
+        "question": "درخواست مرخصی چند روز قبل باید ثبت شود؟",
+        "expected_doc": "doc-leave",
+        "expected_clause_no": "6",
+        "answerable": True,
+    },
+    {
+        "q_id": "g05",
+        "question": "در شرایط اضطراری مرخصی یک روزه چه رویه‌ای دارد؟",
+        "expected_doc": "doc-leave",
+        "expected_clause_no": "7",
+        "answerable": True,
+    },
+    {
+        "q_id": "g06",
+        "question": "این آیین‌نامه برای همکاران پیمانی هم اعمال می‌شود؟",
+        "expected_doc": "doc-leave",
+        "expected_clause_no": "2",
+        "answerable": True,
+    },
+    {
+        "q_id": "g07",
+        "question": "سهم شرکت از حق بیمه تکمیلی چند درصد است؟",
+        "expected_doc": "doc-insurance",
+        "expected_clause_no": "4",
+        "answerable": True,
+    },
+    {
+        "q_id": "g08",
+        "question": "بیمه تکمیلی برای فرزندان تا چه زمانی ادامه دارد؟",
+        "expected_doc": "doc-insurance",
+        "expected_clause_no": "3",
+        "answerable": True,
+    },
+    {
+        "q_id": "g09",
+        "question": "چه کسانی مشمول بیمه تکمیلی گروهی می‌شوند؟",
+        "expected_doc": "doc-insurance",
+        "expected_clause_no": "1",
+        "answerable": True,
+    },
+    {
+        "q_id": "g10",
+        "question": "کمک هزینه سفر چند بار در سال پرداخت می‌شود؟",
+        "expected_doc": "doc-benefits",
+        "expected_clause_no": "3",
+        "answerable": True,
+    },
+    {
+        "q_id": "g11",
+        "question": "پاداش پایان سال چگونه محاسبه می‌شود؟",
+        "expected_doc": "doc-benefits",
+        "expected_clause_no": "4",
+        "answerable": True,
+    },
+    {
+        "q_id": "g12",
+        "question": "مزایای رفاهی شامل چه مواردی است؟",
+        "expected_doc": "doc-benefits",
+        "expected_clause_no": "1",
+        "answerable": True,
+    },
     # Out-of-corpus questions (FR-04: must yield «نمی‌دانم» + escalation)
-    {"q_id": "g13", "question": "سیاست دورکاری چند روز در هفته است؟",
-     "expected_doc": None, "expected_clause_no": None, "answerable": False},
-    {"q_id": "g14", "question": "کمک هزینه بازنشستگی چگونه محاسبه می‌شود؟",
-     "expected_doc": None, "expected_clause_no": None, "answerable": False},
-    {"q_id": "g15", "question": "ساعت کاری شعب در ماه رمضان چیست؟",
-     "expected_doc": None, "expected_clause_no": None, "answerable": False},
+    {
+        "q_id": "g13",
+        "question": "سیاست دورکاری چند روز در هفته است؟",
+        "expected_doc": None,
+        "expected_clause_no": None,
+        "answerable": False,
+    },
+    {
+        "q_id": "g14",
+        "question": "کمک هزینه بازنشستگی چگونه محاسبه می‌شود؟",
+        "expected_doc": None,
+        "expected_clause_no": None,
+        "answerable": False,
+    },
+    {
+        "q_id": "g15",
+        "question": "ساعت کاری شعب در ماه رمضان چیست؟",
+        "expected_doc": None,
+        "expected_clause_no": None,
+        "answerable": False,
+    },
 ]
 
 # --- generation helpers ------------------------------------------------------
@@ -238,17 +396,19 @@ def build_people() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for p in PEOPLE:
         start = week_starts(N_WEEKS)[p["start_week"]]
-        out.append({
-            "internal_id": p["internal_id"],
-            "pid": pseudonymize(p["internal_id"]),
-            "display_name": p["display_name"],
-            "role": p["role"],
-            "team_id": p["team"],
-            "manager_internal_id": p["manager"],
-            "sensitivity": p["sensitivity"],
-            "status": p["status"],
-            "start_date": start.isoformat(),
-        })
+        out.append(
+            {
+                "internal_id": p["internal_id"],
+                "pid": pseudonymize(p["internal_id"]),
+                "display_name": p["display_name"],
+                "role": p["role"],
+                "team_id": p["team"],
+                "manager_internal_id": p["manager"],
+                "sensitivity": p["sensitivity"],
+                "status": p["status"],
+                "start_date": start.isoformat(),
+            }
+        )
     return out
 
 
@@ -256,7 +416,9 @@ def _pid_map(people: list[dict[str, Any]]) -> dict[str, str]:
     return {p["internal_id"]: p["pid"] for p in people}
 
 
-def generate_tasks(people: list[dict[str, Any]], rng: random.Random) -> list[dict[str, Any]]:
+def generate_tasks(
+    people: list[dict[str, Any]], rng: random.Random
+) -> list[dict[str, Any]]:
     """ClickUp-shaped small tasks: id, name, status, due_date, date_closed, assignee_pid."""
     pid = _pid_map(people)
     name_by_pid = {p["pid"]: p["display_name"] for p in people}
@@ -279,18 +441,22 @@ def generate_tasks(people: list[dict[str, Any]], rng: random.Random) -> list[dic
                     closed = due - timedelta(days=rng.randint(0, 1))
                     status = "complete"
                 assignee = pid[p["internal_id"]]
-                tasks.append({
-                    "id": f"T-{counter}",
-                    "name": f"پیگیری مورد {counter % 97 + 1} — {name_by_pid[assignee]}",
-                    "status": status,
-                    "due_date": due.isoformat(),
-                    "date_closed": closed.isoformat(),
-                    "assignee_pid": assignee,
-                })
+                tasks.append(
+                    {
+                        "id": f"T-{counter}",
+                        "name": f"پیگیری مورد {counter % 97 + 1} — {name_by_pid[assignee]}",
+                        "status": status,
+                        "due_date": due.isoformat(),
+                        "date_closed": closed.isoformat(),
+                        "assignee_pid": assignee,
+                    }
+                )
     return tasks
 
 
-def generate_checkins(people: list[dict[str, Any]], rng: random.Random) -> list[dict[str, Any]]:
+def generate_checkins(
+    people: list[dict[str, Any]], rng: random.Random
+) -> list[dict[str, Any]]:
     pid = _pid_map(people)
     weeks = week_starts(N_WEEKS)
     checkins: list[dict[str, Any]] = []
@@ -299,28 +465,33 @@ def generate_checkins(people: list[dict[str, Any]], rng: random.Random) -> list[
             if obs is None:
                 continue
             notes = CHECKIN_NOTES.get(member_internal, GENERIC_NOTES)
-            checkins.append({
-                "manager_pid": pid["mgr"],
-                "pid": pid[member_internal],
-                "observation": obs,
-                "note": rng.choice(notes),
-                "week": f"{weeks[wi].isocalendar().year}-W{weeks[wi].isocalendar().week:02d}",
-            })
+            checkins.append(
+                {
+                    "manager_pid": pid["mgr"],
+                    "pid": pid[member_internal],
+                    "observation": obs,
+                    "note": rng.choice(notes),
+                    "week": f"{weeks[wi].isocalendar().year}-W{weeks[wi].isocalendar().week:02d}",
+                }
+            )
     for wi, obs in enumerate(HR_CHECKIN_ON_MGR):
         if obs is None:
             continue
-        checkins.append({
-            "manager_pid": pid["hr"],
-            "pid": pid["mgr"],
-            "observation": obs,
-            "note": rng.choice(CHECKIN_NOTES["mgr"]),
-            "week": f"{weeks[wi].isocalendar().year}-W{weeks[wi].isocalendar().week:02d}",
-        })
+        checkins.append(
+            {
+                "manager_pid": pid["hr"],
+                "pid": pid["mgr"],
+                "observation": obs,
+                "note": rng.choice(CHECKIN_NOTES["mgr"]),
+                "week": f"{weeks[wi].isocalendar().year}-W{weeks[wi].isocalendar().week:02d}",
+            }
+        )
     return checkins
 
 
-def write_minutes_docx(path: Path, week_start: date, attendees: list[str],
-                       statements: dict[str, list[str]]) -> None:
+def write_minutes_docx(
+    path: Path, week_start: date, attendees: list[str], statements: dict[str, list[str]]
+) -> None:
     """Format A minutes: header lines (title, date, attendees) then 'Name: statement' paragraphs.
 
     Real format is TBD (QUESTIONS.md Q17); isolate parsing behind MinutesParser in M4.
@@ -337,13 +508,16 @@ def write_minutes_docx(path: Path, week_start: date, attendees: list[str],
     doc.save(str(path))
 
 
-def generate_minutes(people: list[dict[str, Any]], out_dir: Path, rng: random.Random) -> None:
-    pid = _pid_map(people)
+def generate_minutes(
+    people: list[dict[str, Any]], out_dir: Path, rng: random.Random
+) -> None:
     name_by_internal = {p["internal_id"]: p["display_name"] for p in people}
     weeks = week_starts(N_WEEKS)
     minutes_dir = out_dir / "minutes"
     for wi, week_start in enumerate(weeks):
-        attendee_internals = [k for k in ("mgr", "talk", "intro", "ctrl") if PARTICIPATION[k][wi] > 0]
+        attendee_internals = [
+            k for k in ("mgr", "talk", "intro", "ctrl") if PARTICIPATION[k][wi] > 0
+        ]
         if wi >= 8:  # P-NEW joins week 8
             attendee_internals.append("new")
         statements: dict[str, list[str]] = {}
@@ -353,11 +527,17 @@ def generate_minutes(people: list[dict[str, Any]], out_dir: Path, rng: random.Ra
             statements[name] = [rng.choice(STATEMENTS) for _ in range(count)]
         attendees = [name_by_internal[k] for k in attendee_internals]
         year, wnum, _ = week_start.isocalendar()
-        write_minutes_docx(minutes_dir / f"meeting-{year}-W{wnum:02d}.docx",
-                           week_start, attendees, statements)
+        write_minutes_docx(
+            minutes_dir / f"meeting-{year}-W{wnum:02d}.docx",
+            week_start,
+            attendees,
+            statements,
+        )
 
 
-def _write_policy_docx(path: Path, spec: dict[str, Any], version: str, clauses: dict[str, str]) -> None:
+def _write_policy_docx(
+    path: Path, spec: dict[str, Any], version: str, clauses: dict[str, str]
+) -> None:
     doc = DocxDocument()
     doc.add_heading(spec["title"], level=1)
     doc.add_paragraph(SYNTHETIC_NOTICE)
@@ -388,8 +568,11 @@ def generate_golden(out_path: Path) -> None:
             fh.write(json.dumps(item, ensure_ascii=False) + "\n")
 
 
-def generate(out_dir: Path = DEFAULT_OUT, golden_path: Path | None = DEFAULT_GOLDEN,
-             seed: int = SEED_DEFAULT) -> dict[str, Any]:
+def generate(
+    out_dir: Path = DEFAULT_OUT,
+    golden_path: Path | None = DEFAULT_GOLDEN,
+    seed: int = SEED_DEFAULT,
+) -> dict[str, Any]:
     """Generate all synthetic artifacts. Deterministic for a given seed."""
     rng = random.Random(seed)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -399,7 +582,8 @@ def generate(out_dir: Path = DEFAULT_OUT, golden_path: Path | None = DEFAULT_GOL
     checkins = generate_checkins(people, rng)
 
     (out_dir / "people.json").write_text(
-        json.dumps(people, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        json.dumps(people, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     with (out_dir / "tasks.jsonl").open("w", encoding="utf-8") as fh:
         for t in tasks:
             fh.write(json.dumps(t, ensure_ascii=False) + "\n")
@@ -416,7 +600,9 @@ def generate(out_dir: Path = DEFAULT_OUT, golden_path: Path | None = DEFAULT_GOL
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate deterministic synthetic data (fictional only)")
+    parser = argparse.ArgumentParser(
+        description="Generate deterministic synthetic data (fictional only)"
+    )
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--golden", type=Path, default=DEFAULT_GOLDEN)
     parser.add_argument("--seed", type=int, default=SEED_DEFAULT)

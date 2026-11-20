@@ -1,8 +1,7 @@
-# HR assistant prototype — Makefile (BUILD-SPEC §14 M0)
-# Logic lives in scripts/*.sh so targets work on any machine with make + bash.
-# On Windows use Git Bash. `make down` stops the compose stack.
+# Makefile — logic lives in scripts/*.sh (works wherever make + bash exist).
+# Targets per PLATFORM-STANDARDS §5.3 and BUILD-SPEC §14.
 
-.PHONY: setup dev test eval demo down
+.PHONY: setup dev down test test-unit test-integration test-contract test-e2e test-live eval seed reset demo lint typecheck format release
 
 setup:
 	bash scripts/setup.sh
@@ -10,14 +9,47 @@ setup:
 dev:
 	bash scripts/dev.sh
 
-test:
-	bash scripts/test.sh
+down:
+	bash scripts/down.sh
+
+test: test-unit test-integration test-contract
+
+test-unit:
+	uv run --project backend pytest backend/tests/unit
+	uv run --project backend pytest data/tests
+
+test-integration:
+	uv run --project backend pytest backend/tests/integration
+
+test-contract:
+	uv run --project backend pytest backend/tests/contract
+
+test-e2e:
+	bash scripts/test_e2e.sh
+
+test-live:
+	bash scripts/test_live.sh
 
 eval:
 	bash scripts/eval.sh
 
+seed:
+	uv run --project backend python -m hr_assistant.platform.db.seed
+
+reset:
+	bash scripts/reset.sh
+
 demo:
 	bash scripts/demo.sh
 
-down:
-	bash scripts/down.sh
+lint:
+	bash scripts/lint.sh
+
+typecheck:
+	bash scripts/typecheck.sh
+
+format:
+	bash scripts/format.sh
+
+release:
+	bash scripts/release.sh
