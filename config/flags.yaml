@@ -1,0 +1,7 @@
+# Feature flags (PLATFORM-STANDARDS §2.1): the app factory mounts only enabled
+# features; new features default OFF. Env override: HR_FLAG_<NAME>=1|0.
+features:
+  qa:
+    enabled: true      # F1 cited Q&A (prototype scope)
+  alerts:
+    enabled: false     # F2 engine lands in M4 — flag flips on there
