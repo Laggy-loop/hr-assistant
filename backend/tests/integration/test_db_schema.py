@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 
 import pytest
+from pathlib import Path
 from sqlalchemy import create_engine, inspect, text
 
 EXPECTED_TABLES = {
