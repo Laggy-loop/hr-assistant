@@ -18,6 +18,7 @@ Decisions implemented here (documented, not silently):
 from __future__ import annotations
 
 from collections import defaultdict
+from pathlib import Path
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -205,6 +206,7 @@ def recompute_alerts(
     adapter: Any,
     source: SignalSource | None = None,
     clock: Clock | None = None,
+    generated_dir: Path | None = None,
 ) -> RecomputeResult:
     """Full F2 recompute: events → features → baselines → deviations → alerts."""
     cfg = _load_config()
@@ -217,12 +219,12 @@ def recompute_alerts(
     min_confidence = str(cfg.get("baseline", {}).get("min_confidence_to_alert", "medium"))
     confidence_rank = {"low": 0, "medium": 1, "high": 2}
 
-    source = source or SyntheticSource(config=cfg)
+    source = source or SyntheticSource(config=cfg, generated_dir=generated_dir)
     events = list(source.fetch_events())
-    if source is None or isinstance(source, SyntheticSource):
+    if isinstance(source, SyntheticSource):
         # Minutes ingestion (FR-12): parse docx -> contribution events. Only for
         # the synthetic pipeline; custom sources bring their own participation data.
-        minutes_events = _ingest_synthetic_minutes(engine, adapter, cfg)
+        minutes_events = _ingest_synthetic_minutes(engine, adapter, cfg, generated_dir)
         events.extend(minutes_events)
 
     with Session(engine) as s:
@@ -396,14 +398,16 @@ def deterministic_alert_id(pid: str, window_end_iso: str) -> str:
     return f"al-{digest[:12]}"
 
 
-def _ingest_synthetic_minutes(engine: Engine, adapter: Any, cfg: dict) -> list[SignalEvent]:
+def _ingest_synthetic_minutes(
+    engine: Engine, adapter: Any, cfg: dict, generated_dir: Path | None = None
+) -> list[SignalEvent]:
     """Parse data/synthetic/generated/minutes (roster from people.json)."""
     import json as _json
 
     from hr_assistant.core.settings import REPO_ROOT
     from hr_assistant.features.alerts.adapters.minutes_ingest import ingest_minutes_corpus
 
-    generated = REPO_ROOT / "data" / "synthetic" / "generated"
+    generated = Path(generated_dir) if generated_dir else (REPO_ROOT / "data" / "synthetic" / "generated")
     people_path = generated / "people.json"
     minutes_dir = generated / "minutes"
     if not people_path.exists() or not minutes_dir.exists():

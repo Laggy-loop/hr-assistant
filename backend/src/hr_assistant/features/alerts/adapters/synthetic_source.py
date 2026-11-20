@@ -48,6 +48,7 @@ class SyntheticSource(SignalSource):
     """Event source over data/synthetic/generated (M1 generator outputs)."""
 
     def __init__(self, generated_dir: Path | None = None, config: dict | None = None) -> None:
+        # Default: the repo's generated dir; tests pass a tmp corpus explicitly.
         self._dir = Path(generated_dir) if generated_dir else GENERATED_DIR
         self._config = config or load_tunable("signals.yaml")
 

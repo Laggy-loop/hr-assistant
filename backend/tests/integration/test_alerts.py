@@ -87,7 +87,9 @@ def recompute_result(migrated_engine, corpus) -> dict:
     The fixture therefore returns ALL alerts in the DB after recompute (the
     acceptance surface), not just the freshly-created rows."""
     seed(migrated_engine, corpus / "people.json")
-    result = recompute_alerts(engine=migrated_engine, adapter=LLMAdapter(provider="fake"))
+    result = recompute_alerts(
+        engine=migrated_engine, adapter=LLMAdapter(provider="fake"), generated_dir=corpus
+    )
     with Session(migrated_engine) as s:
         rows = s.execute(select(Alert)).scalars().all()
         result["alerts"] = [
