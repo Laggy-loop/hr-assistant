@@ -21,7 +21,7 @@ from hr_assistant.features.qa.service import answer_question
 from hr_assistant.platform.db.session import get_engine
 from hr_assistant.platform.llm.adapter import get_llm_adapter
 
-router = APIRouter(prefix="/qa", tags=["qa"])
+router = APIRouter(tags=["qa"])  # prefix /api/v1/qa is added by the app factory
 
 # DEMO_DEFAULT asker: the synthetic introvert employee (works because the
 # generator uses the same dev-default PID_SECRET as the server).

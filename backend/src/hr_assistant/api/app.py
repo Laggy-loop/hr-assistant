@@ -45,14 +45,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "enabled_features": [m.name for m in ALL_MODULES if flags.get(m.name, False)],
         }
 
-    # NOTE: registered BEFORE the /api/v1 mount — Starlette matches routes in
-    # order, so a Mount at the same prefix would swallow this path otherwise.
+    # NOTE: meta is registered BEFORE feature routers only for readability —
+    # everything lives on ONE app so the OpenAPI contract (§3) includes all
+    # enabled-feature routes (a mounted sub-app would hide them from the schema).
     flags = load_flags(settings)
-    api_v1 = FastAPI(docs_url=None, openapi_url=None)
     for module in ALL_MODULES:
         if flags.get(module.name, False):
-            api_v1.include_router(module.router(), prefix=f"/{module.name}")
-    app.mount("/api/v1", api_v1)
+            app.include_router(module.router(), prefix=f"/api/v1/{module.name}")
 
     if settings.environment in DEV_ALLOWED_ENVS:
         from hr_assistant.api.dev_routes import router as dev_router

@@ -1,7 +1,7 @@
 repos:
   # --- format + lint (Python) ---
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.6   # checked 2026-11-20 via official docs; keep in sync with pyproject ruff
+    rev: v0.17.6   # checked 2026-11-20 (matches uv-resolved ruff 0.17.6)
     hooks:
       - id: ruff-format
         args: [--project, backend]

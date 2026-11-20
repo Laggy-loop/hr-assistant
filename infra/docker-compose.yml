@@ -41,6 +41,8 @@ services:
     environment:
       ENVIRONMENT: demo
       DATABASE_URL: postgresql://${POSTGRES_USER:-hr_assistant}:${POSTGRES_PASSWORD:-hr_assistant_dev}@postgres:5432/${POSTGRES_DB:-hr_assistant}
+      CONFIG_DIR: /app/config
+      HR_CACHE_DIR: /app/.cache
     volumes:
       # Reuse the host's downloaded e5 model cache (query embeddings run in-container).
       - ../.cache:/app/.cache
