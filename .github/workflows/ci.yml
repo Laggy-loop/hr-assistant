@@ -42,7 +42,7 @@ jobs:
       - name: Import boundaries (import-linter)
         run: uv run --project backend lint-imports --config .importlinter
       - name: Type check (mypy)
-        run: uv run --project backend mypy
+        run: uv run --project backend mypy --project backend
       - name: Unit tests
         run: uv run --project backend pytest tests/unit
       - name: Integration tests (DB + fake LLM)
