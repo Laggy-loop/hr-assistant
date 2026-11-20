@@ -28,16 +28,16 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from alembic import command as alembic_command  # noqa: E402
-from alembic import config as alembic_config  # noqa: E402
-from sqlalchemy import create_engine  # noqa: E402
+from alembic import command as alembic_command
+from alembic import config as alembic_config
+from hr_assistant.core.settings import get_settings
+from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider
+from hr_assistant.features.qa.adapters.ingest import ingest_version
+from hr_assistant.features.qa.adapters.retrieve import retrieve
+from hr_assistant.platform.db.models import Document
+from sqlalchemy import create_engine
 
-from backend.api.settings import get_settings  # noqa: E402
-from backend.db.models import Document  # noqa: E402
-from backend.rag.embeddings import get_embedding_provider  # noqa: E402
-from backend.rag.ingest import ingest_version  # noqa: E402
-from backend.rag.retrieve import retrieve  # noqa: E402
-from data.synthetic.generate import DEFAULT_OUT, generate  # noqa: E402
+from data.synthetic.generate import DEFAULT_OUT, generate
 
 
 def ensure_corpus() -> Path:
@@ -57,40 +57,63 @@ def ensure_migrations() -> None:
 
 def load_golden() -> list[dict]:
     path = REPO_ROOT / "eval" / "golden_f1.jsonl"
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
 
 
 def eval_phase(engine, golden: list[dict], top_k: int) -> dict:
     answerable = [g for g in golden if g["answerable"]]
     hits: list[dict] = []
     for item in answerable:
-        chunks = retrieve(item["question"], engine, get_embedding_provider(), top_k=top_k)
+        chunks = retrieve(
+            item["question"], engine, get_embedding_provider(), top_k=top_k
+        )
         hit = any(
-            c.doc_id == item["expected_doc"] and c.clause_no == item["expected_clause_no"]
+            c.doc_id == item["expected_doc"]
+            and c.clause_no == item["expected_clause_no"]
             for c in chunks
         )
-        hits.append({"q_id": item["q_id"], "hit": hit,
-                     "top_chunk": chunks[0].chunk_id if chunks else None})
+        hits.append(
+            {
+                "q_id": item["q_id"],
+                "hit": hit,
+                "top_chunk": chunks[0].chunk_id if chunks else None,
+            }
+        )
     # informational: unanswerable questions' max fused score (unknown-signal raw material for M3)
     unanswerable_scores = []
     for item in (g for g in golden if not g["answerable"]):
-        chunks = retrieve(item["question"], engine, get_embedding_provider(), top_k=top_k)
-        unanswerable_scores.append({"q_id": item["q_id"],
-                                    "max_rrf": max((c.rrf_score for c in chunks), default=0.0)})
+        chunks = retrieve(
+            item["question"], engine, get_embedding_provider(), top_k=top_k
+        )
+        unanswerable_scores.append(
+            {
+                "q_id": item["q_id"],
+                "max_rrf": max((c.rrf_score for c in chunks), default=0.0),
+            }
+        )
     hit_rate = sum(1 for h in hits if h["hit"]) / len(hits) if hits else 0.0
     return {"hit_rate": hit_rate, "items": hits, "unanswerable": unanswerable_scores}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--skip-v1-phase", action="store_true",
-                        help="skip the v1 phase (corpus already migrated to v2)")
+    parser.add_argument(
+        "--skip-v1-phase",
+        action="store_true",
+        help="skip the v1 phase (corpus already migrated to v2)",
+    )
     parser.add_argument("--top-k", type=int, default=None)
     args = parser.parse_args()
 
     import yaml
 
-    rcfg = yaml.safe_load((REPO_ROOT / "config" / "retrieval.yaml").read_text(encoding="utf-8"))
+    rcfg = yaml.safe_load(
+        (REPO_ROOT / "config" / "retrieval.yaml").read_text(encoding="utf-8")
+    )
     eval_cfg = rcfg.get("eval", {})
     top_k = args.top_k or int(eval_cfg.get("top_k", 8))
     target = float(eval_cfg.get("target_hit_rate", 1.0))
@@ -104,20 +127,35 @@ def main() -> int:
 
     if not args.skip_v1_phase:
         for doc in ("doc-leave", "doc-insurance", "doc-benefits"):
-            ingest_version(corpus / "policies" / f"{doc}-v1.docx", engine,
-                           get_embedding_provider(), mark_superseded=False)
+            ingest_version(
+                corpus / "policies" / f"{doc}-v1.docx",
+                engine,
+                get_embedding_provider(),
+                mark_superseded=False,
+            )
         results["v1"] = eval_phase(engine, golden, top_k)
 
     for doc in ("doc-leave", "doc-insurance", "doc-benefits"):
-        ingest_version(corpus / "policies" / f"{doc}-v2.docx", engine,
-                       get_embedding_provider(), mark_superseded=True)
+        ingest_version(
+            corpus / "policies" / f"{doc}-v2.docx",
+            engine,
+            get_embedding_provider(),
+            mark_superseded=True,
+        )
     results["v2"] = eval_phase(engine, golden, top_k)
 
     # sanity: v2 is the only active set now
     from sqlalchemy.orm import Session
+
     with Session(engine) as s:
-        active = [f"{d.doc_id}@{d.version}" for d in s.query(Document).filter_by(status="active")]
-        superseded = [f"{d.doc_id}@{d.version}" for d in s.query(Document).filter_by(status="superseded")]
+        active = [
+            f"{d.doc_id}@{d.version}"
+            for d in s.query(Document).filter_by(status="active")
+        ]
+        superseded = [
+            f"{d.doc_id}@{d.version}"
+            for d in s.query(Document).filter_by(status="superseded")
+        ]
 
     report = {
         "target_hit_rate": target,
@@ -133,8 +171,10 @@ def main() -> int:
     ok = phases.get("hit_rate", 0.0) >= target
     if v1_phase is not None:
         ok = ok and v1_phase.get("hit_rate", 0.0) >= target
-    print(f"VERDICT: {'PASS' if ok else 'FAIL'} (v1={v1_phase['hit_rate'] if v1_phase else 'skipped'}, "
-          f"v2={phases.get('hit_rate')})")
+    print(
+        f"VERDICT: {'PASS' if ok else 'FAIL'} (v1={v1_phase['hit_rate'] if v1_phase else 'skipped'}, "
+        f"v2={phases.get('hit_rate')})"
+    )
     return 0 if ok else 1
 
 

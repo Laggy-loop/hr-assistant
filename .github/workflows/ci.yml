@@ -1,0 +1,84 @@
+# CI (PLATFORM-STANDARDS §5.4): fails on lint, types, import boundaries, tests,
+# frontend build, OpenAPI drift, version drift, or a missing synthetic marker.
+# Action versions checked against official releases on 2026-11-20.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18-trixie   # checked 2026-11-19 (mirror-pulled locally too)
+        env:
+          POSTGRES_DB: hr_test
+          POSTGRES_USER: hr_test
+          POSTGRES_PASSWORD: hr_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hr_test -d hr_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://hr_test:hr_test@localhost:5432/hr_test
+      ENVIRONMENT: test
+      LLM_PROVIDER: fake
+      EMBED_PROVIDER: mock
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          working-directory: backend
+      - name: Sync backend deps
+        run: uv sync --project backend --all-extras
+      - name: Ruff (lint + format check)
+        run: |
+          uv run --project backend ruff check backend data eval scripts
+          uv run --project backend ruff format --check backend/src backend/tests data eval scripts
+      - name: Import boundaries (import-linter)
+        run: uv run --project backend lint-imports --config .importlinter
+      - name: Type check (mypy)
+        run: |
+          cd backend && uv run mypy
+      - name: Unit tests
+        run: uv run --project backend pytest backend/tests/unit
+      - name: Integration tests (DB + fake LLM)
+        run: uv run --project backend pytest backend/tests/integration
+      - name: Contract tests
+        run: uv run --project backend pytest backend/tests/contract
+      - name: Data generator tests
+        run: uv run --project backend pytest data/tests
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: npm ci
+        working-directory: frontend
+      - name: Type-check + build
+        run: npm run build
+        working-directory: frontend
+
+  consistency:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.0
+      - name: Version files in sync
+        run: uv run --project backend python scripts/sync_version.py --check
+      - name: OpenAPI snapshot up to date
+        run: |
+          uv run --project backend python scripts/gen_openapi.py
+          git diff --exit-code openapi.json
+      - name: No-real-data guard (synthetic markers)
+        run: uv run --project backend python scripts/check_synthetic.py

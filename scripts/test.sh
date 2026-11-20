@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run the backend test suite. M0: smoke tests only (no DB required).
+# Full backend test suite = unit + integration + contract (§5.3).
 set -euo pipefail
-
-uv run pytest
+uv run --project backend pytest backend/tests

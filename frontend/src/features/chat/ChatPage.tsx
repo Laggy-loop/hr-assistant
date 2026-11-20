@@ -1,0 +1,96 @@
+/**
+ * Chat (F1) view: question form, answer with citation chips (title · clause ·
+ * version), loading/empty/error states (PLATFORM-STANDARDS §6.1). Presentational
+ * only — API access via the typed client.
+ */
+
+import { useState } from "react";
+import { askChat, type Answer } from "../../shared/api/client";
+import { fa } from "../../shared/i18n/fa";
+
+type ChatState =
+  | { kind: "empty" }
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "done"; answer: Answer };
+
+function CitationChips({ answer }: { answer: Answer }) {
+  if (answer.citations.length === 0) return null;
+  return (
+    <div className="mt-4">
+      <p className="text-sm font-semibold text-slate-600">{fa.chat.citationsTitle}</p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {answer.citations.map((c) => (
+          <li
+            key={c.chunk_id}
+            className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs text-sky-800"
+          >
+            {c.doc_title} · ماده {c.clause_no} · نسخه {c.version} · {c.effective_date}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function ChatPage() {
+  const [question, setQuestion] = useState("");
+  const [state, setState] = useState<ChatState>({ kind: "empty" });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = question.trim();
+    if (!trimmed) return;
+    setState({ kind: "loading" });
+    try {
+      const resp = await askChat({ question: trimmed });
+      setState({ kind: "done", answer: resp.answer });
+    } catch (err) {
+      setState({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-2xl px-6 py-10">
+      <h1 className="text-2xl font-bold">{fa.chat.heading}</h1>
+
+      <form onSubmit={submit} className="mt-6 flex gap-2">
+        <input
+          type="text"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          placeholder={fa.chat.placeholder}
+          className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm focus:border-sky-500 focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={state.kind === "loading"}
+          className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
+        >
+          {fa.chat.send}
+        </button>
+      </form>
+
+      <div className="mt-6 rounded-lg border border-slate-200 bg-white p-5" role="status" aria-live="polite">
+        {state.kind === "empty" && <p className="text-sm text-slate-500">{fa.chat.empty}</p>}
+        {state.kind === "loading" && <p className="text-sm text-slate-500">{fa.chat.loading}</p>}
+        {state.kind === "error" && (
+          <p className="text-sm text-red-700">
+            {fa.chat.error} {state.message}
+          </p>
+        )}
+        {state.kind === "done" && (
+          <div>
+            <p className="leading-7 text-slate-800">{state.answer.text_fa}</p>
+            {state.answer.status !== "answered" && (
+              <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                {fa.chat.unknownNotice}
+              </p>
+            )}
+            <CitationChips answer={state.answer} />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

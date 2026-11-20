@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# F1/F2 eval suites. M2: AT-F1-01 retrieval eval (real embeddings, needs compose DB).
+# F1/F2 eval suites. AT-F1-01 retrieval eval (real embeddings, needs compose DB).
 set -euo pipefail
-
 export PATH="$PATH:/c/Program Files/Docker/Docker/resources/bin:/c/ProgramData/chocolatey/bin"
 
 if ! docker info >/dev/null 2>&1; then
@@ -11,4 +10,4 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 echo "== F1 retrieval eval (AT-F1-01) =="
-uv run python eval/eval_f1_retrieval.py
+uv run --project backend python eval/eval_f1_retrieval.py
