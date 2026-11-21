@@ -14,6 +14,23 @@
 - Windows automated setup (scripts/windows-setup.ps1, PS 5.1-safe) + Persian guide
   (docs/GETTING-STARTED-fa.md)
 
+## [0.1.2-alpha] — 2026-11-21 (frontend serving patch)
+
+### Fixed
+- Frontend container served by nginx (production build) instead of the Vite dev
+  server — fixes intermittent SIGBUS crashes of the node dev process on
+  memory-constrained hosts (user-reported: nothing up on localhost)
+- /api and /dev are proxied same-origin in BOTH serving modes (nginx in the
+  container, Vite proxy in host dev) — fixes the browser getting 404s for API calls
+- api container: VERSION file copied; settings.version reads it (§7.2 single
+  source of truth) — /api/v1/meta now reports 0.1.1-alpha+
+- frontend healthcheck uses 127.0.0.1 (localhost resolved to ::1 and nginx
+  listens IPv4-only -> false unhealthy)
+
+### Hardened
+- windows-setup.ps1: auto-starts Docker Desktop, compose up --wait with loud
+  failure diagnostics, verifies BOTH :8000/health and :5173 before claiming success
+
 ## [Unreleased]
 
 ### Added

@@ -18,6 +18,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 # Then the source + runtime config.
 COPY backend ./
 COPY config /app/config
+COPY VERSION /app/VERSION
 RUN uv sync --frozen --no-dev
 
 EXPOSE 8000
