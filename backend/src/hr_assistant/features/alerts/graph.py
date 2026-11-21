@@ -85,7 +85,7 @@ def build_alert_graph(engine: Engine, adapter: Any, checkpointer: Any | None = N
     builder = StateGraph(AlertGraphState)
     # nodes are plain sync callables over the injected deps; add_node typing is
     # over-permissive in this langgraph version -> ignore the overload noise
-    builder.add_node("compute", compute_node)  # type: ignore[call-overload]
+    builder.add_node("compute", compute_node)  # type: ignore
     builder.add_node("human_review", review_node)
     builder.add_edge(START, "compute")
     builder.add_edge("compute", "human_review")
