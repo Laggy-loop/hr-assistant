@@ -2,6 +2,18 @@
 # Versions: SemVer 0.y.z until the first stable release; VERSION file is the
 # single source of truth (synced to backend/pyproject.toml + frontend/package.json).
 
+## [0.1.1-alpha] — 2026-11-21 (GATE 2 alpha)
+
+### Added
+- M4: F2 early-warning engine — minutes parser (FR-12), synthetic/ClickUp sources,
+  robust baselines + CUSUM, tiering, evidence-only explanations (AT-F2-01..08)
+- M5: JWT demo auth + RBAC matrix (AT-RBAC-01..03), append-only audit (AT-AUD-01),
+  transparency notice + data categories (AT-NOTICE-01/02), HR tools (policy version
+  upload, minutes upload, unanswered questions), Test Console 9 screens, product
+  views (login, notice modal, data categories, alerts view)
+- Windows automated setup (scripts/windows-setup.ps1, PS 5.1-safe) + Persian guide
+  (docs/GETTING-STARTED-fa.md)
+
 ## [Unreleased]
 
 ### Added

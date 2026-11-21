@@ -1,5 +1,8 @@
-# windows-setup.ps1 — automated one-shot setup for the HR assistant prototype on
+﻿# windows-setup.ps1 - automated one-shot setup for the HR assistant prototype on
 # Windows (PLATFORM-STANDARDS; Persian guide: docs/GETTING-STARTED-fa.md).
+#
+# PS 5.1 SAFE: ASCII-only content (no em-dashes), no here-strings, CRLF endings,
+# UTF-8 BOM. Keep it that way - see docs/decisions/ADR-0003-repo-tooling.md notes.
 #
 # Usage (Git Bash or PowerShell):
 #   powershell -ExecutionPolicy Bypass -File scripts/windows-setup.ps1
@@ -32,14 +35,13 @@ if (-not (Test-Cmd 'make'))   { Write-Host "  MISSING : make (GNU make)" -Foregr
 
 if ($missing.Count -gt 0) {
     if (Test-Cmd 'choco') {
-        Write-Host "  installing missing tools via Chocolatey (needs an ADMIN window for docker-desktop): $($missing -join ', ')" -ForegroundColor Yellow
-        foreach ($pkg in $missing) {
-            if ($pkg -eq 'docker-desktop') { continue }  # heavy + needs elevation: user installs, see guide
-        }
+        $join = $missing -join ', '
+        Write-Host "  installing missing tools via Chocolatey: $join" -ForegroundColor Yellow
+        Write-Host "  (docker-desktop needs an ADMIN window - install it manually, see the guide)" -ForegroundColor Yellow
         $light = $missing | Where-Object { $_ -notin @('docker-desktop') }
         if ($light.Count -gt 0) { choco install $light -y --no-progress }
     } else {
-        Write-Host "  Chocolatey not found — install manually: uv https://docs.astral.sh/uv, Node 20+, Docker Desktop, make (see docs/GETTING-STARTED-fa.md)" -ForegroundColor Red
+        Write-Host "  Chocolatey not found - install manually: uv https://docs.astral.sh/uv, Node 20+, Docker Desktop, make (see docs/GETTING-STARTED-fa.md)" -ForegroundColor Red
     }
 }
 
@@ -50,7 +52,7 @@ if (-not (Test-Path "$Root\.env")) {
     Write-Host "  created .env from .env.example" -ForegroundColor Green
     Write-Host "  >> OPEN .env AND FILL the LLM section (LLM_PROVIDER / OPENAI_COMPAT_* or ANTHROPIC_*)" -ForegroundColor Yellow
 } else {
-    Write-Host "  .env exists — left untouched"
+    Write-Host "  .env exists - left untouched"
 }
 
 # --- 3. dependencies ------------------------------------------------------------
@@ -73,14 +75,14 @@ try {
     if ($LASTEXITCODE -eq 0) { $dockerOk = $true }
 } catch { }
 if (-not $dockerOk -and -not $SkipDockerCheck) {
-    Write-Host "  Docker engine not reachable — start Docker Desktop and re-run this script." -ForegroundColor Red
-    Write-Host "  (the rest of the setup — deps/tests/frontend — is still usable without docker)" -ForegroundColor Yellow
+    Write-Host "  Docker engine not reachable - start Docker Desktop and re-run this script." -ForegroundColor Red
+    Write-Host "  (the rest of the setup - deps, tests, frontend - is still usable without docker)" -ForegroundColor Yellow
 }
 if ($dockerOk) {
     foreach ($img in $images) {
         $exists = docker images -q $img
         if ($exists) { Write-Host "  cached: $img"; continue }
-        Write-Host "  pulling $img (direct, then mirror fallback)"
+        Write-Host "  pulling ${img} - direct first, then mirror fallback"
         docker pull $img *> $null
         if ($LASTEXITCODE -ne 0) {
             docker pull "docker.arvancloud.ir/$img" *> $null
@@ -88,7 +90,7 @@ if ($dockerOk) {
             else {
                 docker pull "docker.1ms.run/$img" *> $null
                 if ($LASTEXITCODE -eq 0) { docker tag "docker.1ms.run/$img" $img }
-                else { Write-Host "  FAILED to pull $img (check network/mirrors)" -ForegroundColor Red }
+                else { Write-Host "  FAILED to pull ${img} - check network and mirrors" -ForegroundColor Red }
             }
         }
     }
@@ -128,11 +130,9 @@ if (-not $SkipTests) {
 }
 
 Write-Host "`n== SETUP COMPLETE ==" -ForegroundColor Cyan
-Write-Host @"
-next steps:
-  - open the frontend : http://localhost:5173   (login: pick a role)
-  - api docs          : http://localhost:8000/docs
-  - health            : http://localhost:8000/health
-  - F1+F2 demo        : uv run --project backend python eval/demo_f1.py
-  - stop the stack    : make down
-"@ -ForegroundColor Green
+Write-Host "next steps:"
+Write-Host "  - open the frontend : http://localhost:5173  (login: pick a role)"
+Write-Host "  - api docs          : http://localhost:8000/docs"
+Write-Host "  - health            : http://localhost:8000/health"
+Write-Host "  - F1 and F2 demo    : uv run --project backend python eval/demo_f1.py"
+Write-Host "  - stop the stack    : make down"
