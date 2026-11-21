@@ -213,7 +213,11 @@ async def upload_minutes(
     tmp_dir = Path(tempfile.mkdtemp())
     tmp = tmp_dir / (file.filename or "minutes.docx")
     tmp.write_bytes(await file.read())
-    people_path = Path("data/synthetic/generated/people.json")
+    import os
+
+    people_path = Path(
+        os.environ.get("MINUTES_ROSTER_PATH", "data/synthetic/generated/people.json")
+    )
     if not people_path.exists():
         raise HTTPException(status_code=503, detail={"title": "generate synthetic data first"})
     people = json.loads(people_path.read_text(encoding="utf-8"))

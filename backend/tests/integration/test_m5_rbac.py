@@ -134,7 +134,7 @@ def test_manager_sees_own_team_only(client) -> None:
     # P-MGR's own tier-C alert (pending_hr) is also theirs — every returned pid
     # must be a team member or the manager themselves.
     assert pids <= team | {pseudonymize("mgr")}
-    with Session(DB_URL) as s:
+    with Session(create_engine(DB_URL)) as s:
         all_pids = {row[0] for row in s.execute(select(Person.pid)).all()}
     non_team = {p for p in all_pids if p not in team | {pseudonymize("mgr")}}
     if non_team:  # someone outside the team had an alert -> must NOT be visible
@@ -255,13 +255,13 @@ def _audit_rows(url: str) -> list[AuditLog]:
 # --- AT-NOTICE-01/02: notice ack stored; data-categories never alert content -----
 
 
-def test_notice_ack_stored(client, migrated_engine) -> None:
+def test_notice_ack_stored(client) -> None:
     headers = _login(client, "employee")
     notice = client.get("/api/v1/me/notice", headers=headers).json()
     assert notice["version"] and notice["body_fa"]
     ack = client.post("/api/v1/me/notice/ack", headers=headers)
     assert ack.status_code == 200 and ack.json()["acknowledged"] is True
-    with Session(migrated_engine) as s:
+    with Session(create_engine(DB_URL)) as s:
         rows = s.execute(select(NoticeAck)).scalars().all()
         assert rows  # at least one ack exists
         assert any(r.notice_version == notice["version"] for r in rows)
@@ -289,9 +289,9 @@ def test_unanswered_questions_hr_only(client) -> None:
     assert isinstance(resp.json()["questions"], list)
 
 
-def test_document_upload_hr_only_and_versioning(client, migrated_engine) -> None:
+def test_document_upload_hr_only_and_versioning(client, corpus) -> None:
     emp_headers = _login(client, "employee")
-    docx = ROOT / "data" / "synthetic" / "generated" / "policies" / "doc-leave-v2.docx"
+    docx = corpus / "policies" / "doc-leave-v2.docx"
     with docx.open("rb") as fh:
         resp = client.post(
             "/api/v1/qa/documents",
@@ -337,7 +337,7 @@ def test_document_upload_hr_only_and_versioning(client, migrated_engine) -> None
     assert resp.status_code == 200
 
 
-def test_minutes_upload_hr_only_and_rejects_garbage(client, tmp_path) -> None:
+def test_minutes_upload_hr_only_and_rejects_garbage(client, corpus, tmp_path, monkeypatch) -> None:
     hr_headers = _login(client, "hr")
     garbage = tmp_path / "garbage.docx"
     from docx import Document as DocxDocument
