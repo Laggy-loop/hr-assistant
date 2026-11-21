@@ -37,6 +37,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok", "app": settings.app_name, "environment": settings.environment}
 
+    from hr_assistant.api.auth_routes import router as auth_router
+    from hr_assistant.api.me_routes import router as me_router
+
+    app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(me_router, prefix="/api/v1")
+
     @app.get("/api/v1/meta", tags=["meta"])
     def meta() -> dict:
         return {

@@ -13,6 +13,10 @@ export const fa = {
     footer: "نمونه‌ی اولیه — فقط داده‌ی مصنوعی",
     navChat: "گفت‌وگو",
     navConsole: "کنسول آزمون",
+    navAlerts: "هشدارها",
+    navData: "دسته‌داده‌های من",
+    logout: "خروج",
+    loginRequired: "برای این بخش وارد شوید.",
     metaError: "اتصال به سامانه برقرار نشد.",
   },
   chat: {
@@ -24,6 +28,36 @@ export const fa = {
     error: "خطا در دریافت پاسخ:",
     citationsTitle: "منابع پاسخ",
     unknownNotice: "پاسخی یافت نشد؛ پرسش شما برای کارشناس منابع انسانی ثبت شد.",
+  },
+  login: {
+    subtitle: "ورود نمایشی — نقش خود را انتخاب کنید (کاربران دمو از قبل ساخته شده‌اند)",
+    error: "خطا در ورود",
+    note: "ورود واقعی با SSO در پایلوت اضافه می‌شود.",
+  },
+  notice: {
+    ackButton: "می‌فهمم و می‌پذیرم",
+  },
+  alerts: {
+    heading: "هشدارهای حمایتی",
+    empty: "هشداری برای نمایش وجود ندارد.",
+    tier: "سطح",
+    pendingHr: "در انتظار تأیید منابع انسانی",
+    suggested: "پاسخ پیشنهادی",
+    evidenceTitle: "شواهد (نسبت به خط مبنای خود فرد)",
+    confidence: "اطمینان",
+    useful: "مفید",
+    notRelevant: "بی‌مورد",
+    approve: "تأیید و نمایش به مدیر",
+    expand: "جزئیات و شواهد",
+    collapse: "بستن جزئیات",
+  },
+  dataCategories: {
+    heading: "دسته‌داده‌های من",
+  },
+  shellExtra: {
+    navAlerts: "هشدارها",
+    navData: "دسته‌داده‌های من",
+    logout: "خروج",
   },
   home: {
     heading: "به دستیار منابع انسانی خوش آمدید",

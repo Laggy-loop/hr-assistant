@@ -25,17 +25,19 @@ def _has_column(bind, table: str, column: str) -> bool:
 def upgrade() -> None:
     bind = op.get_bind()
     if not _has_column(bind, "chunk", "text_tsv"):
-        bind.execute(text(
-            "ALTER TABLE chunk ADD COLUMN text_tsv tsvector "
-            "GENERATED ALWAYS AS (to_tsvector('simple', coalesce(text_normalized, ''))) STORED"
-        ))
-    bind.execute(text(
-        "CREATE INDEX IF NOT EXISTS ix_chunk_text_tsv ON chunk USING gin (text_tsv)"
-    ))
-    bind.execute(text(
-        "CREATE INDEX IF NOT EXISTS ix_chunk_embedding_hnsw ON chunk "
-        "USING hnsw (embedding vector_cosine_ops)"
-    ))
+        bind.execute(
+            text(
+                "ALTER TABLE chunk ADD COLUMN text_tsv tsvector "
+                "GENERATED ALWAYS AS (to_tsvector('simple', coalesce(text_normalized, ''))) STORED"
+            )
+        )
+    bind.execute(text("CREATE INDEX IF NOT EXISTS ix_chunk_text_tsv ON chunk USING gin (text_tsv)"))
+    bind.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_chunk_embedding_hnsw ON chunk "
+            "USING hnsw (embedding vector_cosine_ops)"
+        )
+    )
 
 
 def downgrade() -> None:

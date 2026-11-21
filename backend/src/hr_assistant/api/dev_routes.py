@@ -8,6 +8,7 @@ Test Console; product code MUST NOT import this module.
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/dev", tags=["dev"])
 
@@ -69,10 +70,40 @@ def dev_clock_advance(days: int = 0, weeks: int = 0) -> dict:
 
 
 @router.post("/impersonate")
-def dev_impersonate(pid: str) -> dict:
-    # RBAC impersonation arrives with M5 (needs the auth dependency); listed in
-    # PLATFORM-STANDARDS §6.2 and implemented there.
-    raise HTTPException(status_code=501, detail="impersonation arrives with M5 (RBAC)")
+def dev_impersonate(role: str) -> dict:
+    """Console role switcher (§6.2 screen 7): demo JWT for a role, no password."""
+    from hr_assistant.platform.auth import ROLES, create_token, demo_login
+    from hr_assistant.platform.db.session import get_engine
+
+    if role not in ROLES:
+        raise HTTPException(status_code=422, detail={"title": f"role must be one of {ROLES}"})
+    user = demo_login(role, get_engine())  # type: ignore[arg-type]
+    return {"token": create_token(user), "pid": user.pid, "role": user.role}
+
+
+@router.get("/audit")
+def dev_audit(limit: int = 50) -> dict:
+    """Console audit viewer (§6.2 screen 8)."""
+    from sqlalchemy import select
+
+    from hr_assistant.platform.db.models import AuditLog
+    from hr_assistant.platform.db.session import get_engine
+
+    with Session(get_engine()) as s:
+        rows = s.execute(select(AuditLog).order_by(AuditLog.at.desc()).limit(limit)).scalars().all()
+        return {
+            "rows": [
+                {
+                    "id": r.id,
+                    "actor_pid": r.actor_pid,
+                    "action": r.action,
+                    "object_type": r.object_type,
+                    "object_id": r.object_id,
+                    "at": r.at.isoformat() if r.at else None,
+                }
+                for r in rows
+            ]
+        }
 
 
 @router.get("/llm-payloads")
@@ -91,4 +122,7 @@ def dev_retrieval_trace(q_id: str) -> dict:
 
 @router.post("/eval/run")
 def dev_eval_run() -> dict:
-    raise HTTPException(status_code=501, detail="eval runner arrives with the Test Console (M5)")
+    """Eval runner (§6.2 screen 6): golden-set retrieval metrics (phase v2)."""
+    from hr_assistant.api.eval_runner import run_retrieval_eval
+
+    return run_retrieval_eval()
