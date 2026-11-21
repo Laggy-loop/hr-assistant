@@ -45,6 +45,26 @@
   (clearly marked NOT the official legal text) + golden questions g16-g18.
 - Frontend: api/dev same-origin proxy in Vite dev server.
 
+## [0.2.1-alpha] — 2026-11-21 (chat no-response patch + host-api mode)
+
+### Fixed (user-reported: chat returns 500 / no response)
+- fastembed was MISSING from runtime dependencies after the layout restructure
+  (tests use mock embeddings and never caught it) -> every /qa/chat crashed with
+  ModuleNotFoundError inside the api container. Restored as a main dependency.
+- httpx was dev-only but the LLM providers import it at runtime -> would crash
+  right after the embeddings fix. Moved to main dependencies.
+- Empty env trap: .env ships optional keys as empty values (EMBED_MODEL=,
+  FASTEMBED_CACHE_DIR=); os.environ.get returned the empty string instead of the
+  default -> model id became "" -> ValueError. All cache/model env reads now use
+  `or default` chains.
+
+### Changed
+- frontend nginx conf is now an envsubst template: API_UPSTREAM selects the
+  backend (api:8000 in compose; host.docker.internal:8000 for host-api mode).
+- make dev-host: postgres+frontend in compose, FastAPI on the HOST - the
+  e5 embedding model cannot load reliably inside the 2GB-capped WSL VM on
+  memory-constrained machines; host mode keeps the demo usable and fast.
+
 ## [Unreleased]
 
 ### Added
