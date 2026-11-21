@@ -8,7 +8,9 @@ license = { text = "Proprietary" }
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.115",
+    "fastembed>=0.7",
     "hazm>=0.12.1",
+    "httpx>=0.28",
     "langgraph>=1.2.24",
     "langgraph-checkpoint-postgres>=2",
     "pgvector>=0.5.1",
@@ -26,7 +28,6 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3",
-    "httpx>=0.28",
     "ruff>=0.8",
     "mypy>=1.13",
     "import-linter>=2.3",

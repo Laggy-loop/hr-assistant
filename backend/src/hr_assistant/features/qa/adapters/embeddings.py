@@ -27,7 +27,9 @@ _QUERY_PREFIX = "query: "
 # scripts; /app/.cache in the container, mounted from the host) because the
 # system drive may be nearly full and the e5 model is ~2.2 GB. Override with
 # HF_HOME / FASTEMBED_CACHE_DIR.
-os.environ.setdefault("HF_HOME", os.path.join(os.environ.get("HR_CACHE_DIR", ".cache"), "hf"))
+os.environ.setdefault(
+    "HF_HOME", os.path.join(os.environ.get("HR_CACHE_DIR") or ".cache", "hf")
+)
 
 
 class EmbeddingProvider:
@@ -46,7 +48,8 @@ class FastembedE5(EmbeddingProvider):
     dim = EMBED_DIM
 
     def __init__(self, model: str | None = None) -> None:
-        self._model_id = model or os.environ.get("EMBED_MODEL", EMBED_MODEL_DEFAULT)
+        # empty env vars (e.g. "EMBED_MODEL=" in .env) must fall back to the default
+        self._model_id = model or os.environ.get("EMBED_MODEL") or EMBED_MODEL_DEFAULT
         self._model = None
 
     def _ensure_model(self) -> Any:
@@ -57,7 +60,7 @@ class FastembedE5(EmbeddingProvider):
 
             cache_dir = os.environ.get(
                 "FASTEMBED_CACHE_DIR",
-                os.path.join(os.environ.get("HR_CACHE_DIR", ".cache"), "fastembed"),
+                os.path.join(os.environ.get("HR_CACHE_DIR") or ".cache", "fastembed"),
             )
             Path(cache_dir).mkdir(parents=True, exist_ok=True)
             self._model = TextEmbedding(self._model_id, cache_dir=cache_dir)
