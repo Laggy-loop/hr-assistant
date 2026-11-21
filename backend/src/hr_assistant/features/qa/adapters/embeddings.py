@@ -27,13 +27,9 @@ _QUERY_PREFIX = "query: "
 # scripts; /app/.cache in the container, mounted from the host) because the
 # system drive may be nearly full and the e5 model is ~2.2 GB. Override with
 # HF_HOME / FASTEMBED_CACHE_DIR.
-<<<<<<< HEAD
 os.environ.setdefault(
     "HF_HOME", os.path.join(os.environ.get("HR_CACHE_DIR") or ".cache", "hf")
 )
-=======
-os.environ.setdefault("HF_HOME", os.path.join(os.environ.get("HR_CACHE_DIR") or ".cache", "hf"))
->>>>>>> 6aec356629cbd9ed7bd3ce936df4403a791f43dc
 
 
 class EmbeddingProvider:
