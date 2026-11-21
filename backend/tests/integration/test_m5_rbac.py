@@ -174,9 +174,13 @@ def test_tier_c_approval_flow(client) -> None:
     approve = client.post(f"/api/v1/alerts/{alert_id}/approve", headers=hr_headers)
     assert approve.status_code == 200 and approve.json()["status"] == "visible"
 
-    # now visible to the manager
+    # after approval the alert is VISIBLE (hr/ceo) but still never shown to the
+    # manager it is about — hybrid transparency: nobody sees alerts about
+    # themselves (§2 matrix, FR-15)
     mgr_view = client.get("/api/v1/alerts", headers=mgr_headers).json()["alerts"]
-    assert any(a["alert_id"] == alert_id for a in mgr_view)
+    assert all(a["alert_id"] != alert_id for a in mgr_view)
+    detail = client.get(f"/api/v1/alerts/{alert_id}", headers=hr_headers).json()
+    assert detail["status"] == "visible"
 
 
 # --- feedback RBAC + persistence (AT-F2-07 / FR-11) ------------------------------
@@ -339,6 +343,7 @@ def test_document_upload_hr_only_and_versioning(client, corpus) -> None:
 
 def test_minutes_upload_hr_only_and_rejects_garbage(client, corpus, tmp_path, monkeypatch) -> None:
     hr_headers = _login(client, "hr")
+    monkeypatch.setenv("MINUTES_ROSTER_PATH", str(corpus / "people.json"))
     garbage = tmp_path / "garbage.docx"
     from docx import Document as DocxDocument
 
@@ -358,19 +363,18 @@ def test_minutes_upload_hr_only_and_rejects_garbage(client, corpus, tmp_path, mo
             },
         )
     assert resp.status_code == 422  # AT-F2-08 reject path
-    good = ROOT / "data" / "synthetic" / "generated" / "minutes" / "meeting-2026-W34.docx"
-    if good.exists():
-        with good.open("rb") as fh:
-            resp = client.post(
-                "/api/v1/alerts/minutes",
-                headers=hr_headers,
-                files={
-                    "file": (
-                        "meeting-2026-W34.docx",
-                        fh,
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    )
-                },
-            )
-        assert resp.status_code == 200
-        assert resp.json()["events_persisted"] >= 2
+    good = sorted((corpus / "minutes").glob("meeting-*.docx"))[0]
+    with good.open("rb") as fh:
+        resp = client.post(
+            "/api/v1/alerts/minutes",
+            headers=hr_headers,
+            files={
+                "file": (
+                    "meeting.docx",
+                    fh,
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                )
+            },
+        )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["events_persisted"] >= 2
