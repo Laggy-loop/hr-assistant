@@ -1,6 +1,6 @@
 [project]
 name = "hr-assistant"
-version = "0.1.2-alpha"
+version = "0.2.0-alpha"
 description = "Persian HR assistant prototype: F1 cited Q&A + F2 early-warning alerts (synthetic data only)"
 requires-python = ">=3.12"
 license = { text = "Proprietary" }
