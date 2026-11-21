@@ -1,0 +1,138 @@
+# windows-setup.ps1 — automated one-shot setup for the HR assistant prototype on
+# Windows (PLATFORM-STANDARDS; Persian guide: docs/GETTING-STARTED-fa.md).
+#
+# Usage (Git Bash or PowerShell):
+#   powershell -ExecutionPolicy Bypass -File scripts/windows-setup.ps1
+# Flags:
+#   -SkipDockerCheck   continue even when the Docker engine is not reachable
+#   -SkipTests         skip the pytest suite at the end
+
+param(
+    [switch]$SkipDockerCheck,
+    [switch]$SkipTests
+)
+
+$ErrorActionPreference = 'Continue'
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+Write-Host "== HR assistant setup (repo: $Root) ==" -ForegroundColor Cyan
+
+function Test-Cmd($name) {
+    return [bool](Get-Command $name -ErrorAction SilentlyContinue)
+}
+
+# --- 1. prerequisites ---------------------------------------------------------
+Write-Host "`n[1/7] checking prerequisites" -ForegroundColor Yellow
+$missing = @()
+foreach ($cmd in @('uv', 'node', 'npm', 'git')) {
+    if (Test-Cmd $cmd) { Write-Host "  ok      : $cmd" } else { $missing += $cmd }
+}
+if (-not (Test-Cmd 'docker')) { Write-Host "  MISSING : docker (Docker Desktop)" -ForegroundColor Red; $missing += 'docker-desktop' }
+if (-not (Test-Cmd 'make'))   { Write-Host "  MISSING : make (GNU make)" -ForegroundColor Red; $missing += 'make' }
+
+if ($missing.Count -gt 0) {
+    if (Test-Cmd 'choco') {
+        Write-Host "  installing missing tools via Chocolatey (needs an ADMIN window for docker-desktop): $($missing -join ', ')" -ForegroundColor Yellow
+        foreach ($pkg in $missing) {
+            if ($pkg -eq 'docker-desktop') { continue }  # heavy + needs elevation: user installs, see guide
+        }
+        $light = $missing | Where-Object { $_ -notin @('docker-desktop') }
+        if ($light.Count -gt 0) { choco install $light -y --no-progress }
+    } else {
+        Write-Host "  Chocolatey not found — install manually: uv https://docs.astral.sh/uv, Node 20+, Docker Desktop, make (see docs/GETTING-STARTED-fa.md)" -ForegroundColor Red
+    }
+}
+
+# --- 2. .env --------------------------------------------------------------------
+Write-Host "`n[2/7] environment file" -ForegroundColor Yellow
+if (-not (Test-Path "$Root\.env")) {
+    Copy-Item "$Root\.env.example" "$Root\.env"
+    Write-Host "  created .env from .env.example" -ForegroundColor Green
+    Write-Host "  >> OPEN .env AND FILL the LLM section (LLM_PROVIDER / OPENAI_COMPAT_* or ANTHROPIC_*)" -ForegroundColor Yellow
+} else {
+    Write-Host "  .env exists — left untouched"
+}
+
+# --- 3. dependencies ------------------------------------------------------------
+Write-Host "`n[3/7] backend (uv sync) + frontend (npm install)" -ForegroundColor Yellow
+uv sync --project backend --all-extras
+Push-Location frontend
+npm install
+Pop-Location
+
+# --- 4. docker images (mirror fallback for sanctioned regions) -------------------
+Write-Host "`n[4/7] docker images" -ForegroundColor Yellow
+$images = @(
+    'pgvector/pgvector:0.8.7-pg18-trixie',
+    'python:3.12-slim',
+    'node:22-alpine'
+)
+$dockerOk = $false
+try {
+    docker version *> $null
+    if ($LASTEXITCODE -eq 0) { $dockerOk = $true }
+} catch { }
+if (-not $dockerOk -and -not $SkipDockerCheck) {
+    Write-Host "  Docker engine not reachable — start Docker Desktop and re-run this script." -ForegroundColor Red
+    Write-Host "  (the rest of the setup — deps/tests/frontend — is still usable without docker)" -ForegroundColor Yellow
+}
+if ($dockerOk) {
+    foreach ($img in $images) {
+        $exists = docker images -q $img
+        if ($exists) { Write-Host "  cached: $img"; continue }
+        Write-Host "  pulling $img (direct, then mirror fallback)"
+        docker pull $img *> $null
+        if ($LASTEXITCODE -ne 0) {
+            docker pull "docker.arvancloud.ir/$img" *> $null
+            if ($LASTEXITCODE -eq 0) { docker tag "docker.arvancloud.ir/$img" $img }
+            else {
+                docker pull "docker.1ms.run/$img" *> $null
+                if ($LASTEXITCODE -eq 0) { docker tag "docker.1ms.run/$img" $img }
+                else { Write-Host "  FAILED to pull $img (check network/mirrors)" -ForegroundColor Red }
+            }
+        }
+    }
+}
+
+# --- 5. stack up ------------------------------------------------------------------
+if ($dockerOk) {
+    Write-Host "`n[5/7] docker compose up --build -d" -ForegroundColor Yellow
+    docker compose -f infra/docker-compose.yml up -d --build
+    Write-Host "  waiting for api health..."
+    $tries = 30
+    while ($tries -gt 0) {
+        Start-Sleep -Seconds 5
+        try {
+            $health = Invoke-WebRequest -Uri 'http://localhost:8000/health' -UseBasicParsing -TimeoutSec 5
+            if ($health.StatusCode -eq 200) { Write-Host "  api healthy"; break }
+        } catch { }
+        $tries -= 1
+    }
+}
+
+# --- 6. data ----------------------------------------------------------------------
+Write-Host "`n[6/7] migrations + synthetic data + demo people" -ForegroundColor Yellow
+uv run --project backend alembic -c backend/alembic.ini upgrade head
+uv run --project backend python -m data.synthetic.generate
+uv run --project backend python -m hr_assistant.platform.db.seed
+
+# --- 7. tests ----------------------------------------------------------------------
+if (-not $SkipTests) {
+    Write-Host "`n[7/7] test suite" -ForegroundColor Yellow
+    Push-Location backend
+    uv run pytest
+    Pop-Location
+    Push-Location backend
+    uv run pytest ../data/tests
+    Pop-Location
+}
+
+Write-Host "`n== SETUP COMPLETE ==" -ForegroundColor Cyan
+Write-Host @"
+next steps:
+  - open the frontend : http://localhost:5173   (login: pick a role)
+  - api docs          : http://localhost:8000/docs
+  - health            : http://localhost:8000/health
+  - F1+F2 demo        : uv run --project backend python eval/demo_f1.py
+  - stop the stack    : make down
+"@ -ForegroundColor Green
