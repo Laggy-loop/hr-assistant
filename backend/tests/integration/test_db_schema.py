@@ -91,15 +91,46 @@ def test_chunk_embedding_is_pgvector(migrated_db: str) -> None:
     assert row[0] == "vector"
 
 
-def test_migration_is_reversible(migrated_db: str) -> None:
-    # full down/up round-trip, ending back at head for the shared dev DB
-    from alembic import command as alembic_command
+def test_migration_is_reversible(tmp_path) -> None:
+    """Full down/up round-trip on a THROWAWAY database - the shared dev DB
+    must never be wiped by this test (other modules seed it)."""
+    import os
 
-    cfg = _alembic_cfg()
-    alembic_command.downgrade(cfg, "base")
-    alembic_command.upgrade(cfg, "head")
-    inspector = inspect(create_engine(_db_url()))
-    assert "person" in inspector.get_table_names()
+    from alembic import command as alembic_command
+    from sqlalchemy import text as sql_text
+
+    admin = create_engine(
+        "postgresql://hr_assistant:hr_assistant_dev@localhost:5432/postgres",
+        isolation_level="AUTOCOMMIT",
+    )
+    with admin.connect() as conn:
+        conn.execute(sql_text("DROP DATABASE IF EXISTS hr_reversible"))
+        conn.execute(sql_text("CREATE DATABASE hr_reversible"))
+
+    saved_url = os.environ.get("DATABASE_URL")
+    os.environ["DATABASE_URL"] = (
+        "postgresql://hr_assistant:hr_assistant_dev@localhost:5432/hr_reversible"
+    )
+    try:
+        cfg = _alembic_cfg()
+        alembic_command.downgrade(cfg, "base")
+        alembic_command.upgrade(cfg, "head")
+        inspector = inspect(create_engine(os.environ["DATABASE_URL"]))
+        assert "person" in inspector.get_table_names()
+    finally:
+        if saved_url is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = saved_url
+        # terminate leftover connections before dropping (alembic pools keep them)
+        with admin.connect() as conn:
+            conn.execute(
+                sql_text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE datname = 'hr_reversible' AND pid <> pg_backend_pid()"
+                )
+            )
+            conn.execute(sql_text("DROP DATABASE IF EXISTS hr_reversible"))
 
 
 def test_person_roundtrip_with_vector(migrated_db: str) -> None:

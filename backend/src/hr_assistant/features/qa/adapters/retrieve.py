@@ -59,7 +59,7 @@ def retrieve(
     vec_literal = "[" + ",".join(f"{x:.6f}" for x in qvec) + "]"
     dense_sql = sql_text(
         """
-        SELECT c.chunk_id, c.doc_id, d.title, c.clause_no, d.version, d.effective_date, c.text
+        SELECT c.chunk_id, c.doc_id, d.title, c.clause_no, d.version, d.category, d.effective_date, c.text
         FROM chunk c JOIN document d ON d.doc_id = c.doc_id AND d.version = c.version
         WHERE d.status = 'active' AND c.embedding IS NOT NULL
         ORDER BY c.embedding <=> CAST(:qvec AS vector)
@@ -77,7 +77,7 @@ def retrieve(
         if tsq:
             lex_sql = sql_text(
                 """
-                SELECT c.chunk_id, c.doc_id, d.title, c.clause_no, d.version, d.effective_date, c.text
+                SELECT c.chunk_id, c.doc_id, d.title, c.clause_no, d.version, d.category, d.effective_date, c.text
                 FROM chunk c JOIN document d ON d.doc_id = c.doc_id AND d.version = c.version
                 WHERE d.status = 'active' AND c.text_tsv @@ to_tsquery('simple', :tsq)
                 ORDER BY ts_rank_cd(c.text_tsv, to_tsquery('simple', :tsq)) DESC

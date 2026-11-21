@@ -15,6 +15,7 @@ class RetrievedChunk:  # mutable: fusion assigns ranks/score during fuse
     doc_title: str
     clause_no: str
     version: str
+    category: str  # company_policy | labor_ministry (v0.2.0)
     effective_date: date
     text: str
     dense_rank: int | None = None
@@ -29,5 +30,6 @@ class RetrievedChunk:  # mutable: fusion assigns ranks/score during fuse
             "doc_title": self.doc_title,
             "clause_no": self.clause_no,
             "version": self.version,
+            "category": self.category,
             "effective_date": self.effective_date.isoformat(),
         }

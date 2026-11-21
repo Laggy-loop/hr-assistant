@@ -25,7 +25,8 @@ class FeatureModule:
     version: str
     router: Callable[[], APIRouter]
     permissions: tuple[str, ...] = ()
-    graphs: Callable[[], list] | None = None
+    # dict of graph-name -> lazy factory (compiled only when actually used)
+    graphs: Callable[[], dict[str, Callable[[], Any]]] | None = None
     healthcheck: Callable[[], bool] | None = None
     # config_model: Pydantic section of config/*.yaml (added per feature when needed)
     config_model: type | None = None

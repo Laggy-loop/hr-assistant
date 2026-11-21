@@ -19,7 +19,7 @@ from pathlib import Path
 from docx import Document as DocxDocument
 
 _CLAUSE_RE = re.compile(r"^ماده\s+(\d+)\.?\s+(.*)$")
-_META_RE = re.compile(r"^(شناسه سند|نسخه|تاریخ اعمال):\s*(.+)$")
+_META_RE = re.compile(r"^(شناسه سند|نسخه|تاریخ اعمال|دسته سند):\s*(.+)$")
 
 
 @dataclass
@@ -34,6 +34,7 @@ class ParsedPolicyDoc:
     title: str
     version: str
     effective_date: date
+    category: str = "company_policy"  # company_policy | labor_ministry (v0.2.0)
     clauses: list[ParsedClause] = field(default_factory=list)
 
     def clause_map(self) -> dict[str, str]:
@@ -55,6 +56,7 @@ def parse_policy_docx(path: str | Path) -> ParsedPolicyDoc:
     doc_id: str | None = None
     version: str | None = None
     effective: date | None = None
+    category = "company_policy"
     clauses: list[ParsedClause] = []
 
     for text in paragraphs:
@@ -63,6 +65,8 @@ def parse_policy_docx(path: str | Path) -> ParsedPolicyDoc:
             key, value = meta.group(1), meta.group(2).strip()
             if key == "شناسه سند":
                 doc_id = value
+            elif key == "دسته سند":
+                category = value
             elif key == "نسخه":
                 version = value
             elif key == "تاریخ اعمال":
@@ -80,5 +84,10 @@ def parse_policy_docx(path: str | Path) -> ParsedPolicyDoc:
         raise ValueError(f"{path}: no clauses found (expected 'ماده N.' paragraphs)")
 
     return ParsedPolicyDoc(
-        doc_id=doc_id, title=title, version=version, effective_date=effective, clauses=clauses
+        doc_id=doc_id,
+        title=title,
+        version=version,
+        effective_date=effective,
+        category=category,
+        clauses=clauses,
     )
