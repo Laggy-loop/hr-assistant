@@ -14,10 +14,13 @@ RUN npm ci
 COPY frontend ./
 RUN npm run build
 
-# Serve stage
+# Serve stage: nginx with envsubst template support. API_UPSTREAM env var
+# selects the backend (api:8000 in compose; host.docker.internal:8000 when the
+# api runs on the host - this machine cannot load the e5 model inside the
+# memory-capped WSL VM, see docs/GETTING-STARTED-fa.md).
 FROM nginx:alpine
 
-COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
+COPY infra/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80

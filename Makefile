@@ -1,13 +1,16 @@
 # Makefile — logic lives in scripts/*.sh (works wherever make + bash exist).
 # Targets per PLATFORM-STANDARDS §5.3 and BUILD-SPEC §14.
 
-.PHONY: setup dev down test test-unit test-integration test-contract test-e2e test-live eval seed reset demo lint typecheck format release
+.PHONY: setup dev dev-host down test test-unit test-integration test-contract test-e2e test-live eval seed reset demo lint typecheck format release
 
 setup:
 	bash scripts/setup.sh
 
 dev:
 	bash scripts/dev.sh
+
+dev-host:
+	bash scripts/dev_host.sh
 
 down:
 	bash scripts/down.sh
