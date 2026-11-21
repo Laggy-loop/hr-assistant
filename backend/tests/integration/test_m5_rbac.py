@@ -22,6 +22,7 @@ from hr_assistant.api.app import create_app  # noqa: E402
 from hr_assistant.core.settings import Settings  # noqa: E402
 from hr_assistant.features.alerts.service import recompute_alerts  # noqa: E402
 from hr_assistant.platform.db.models import (  # noqa: E402
+    Alert,  # noqa: E402
     AuditLog,
     NoticeAck,
     Person,
@@ -156,9 +157,14 @@ def test_ceo_sees_all_alerts(client) -> None:
 # --- tier C approval flow (FR-10) ------------------------------------------------
 
 
-def test_tier_c_approval_flow(client) -> None:
+def test_tier_c_approval_flow(client, migrated_engine) -> None:
     hr_headers = _login(client, "hr")
     mgr_headers = _login(client, "manager")
+    # other tests may have approved the tier-C alert; restore pending state
+    with Session(migrated_engine) as s:
+        for a in s.execute(select(Alert).where(Alert.tier == "C")).scalars().all():
+            a.status = "pending_hr"
+        s.commit()
     # find the pending_hr (tier C) alert
     resp = client.get("/api/v1/alerts", headers=hr_headers)
     pending = [a for a in resp.json()["alerts"] if a["status"] == "pending_hr"]

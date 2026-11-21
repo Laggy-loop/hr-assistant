@@ -481,3 +481,31 @@ class _SystemClockAdapter:
 
     def now(self) -> datetime:
         return datetime.now(UTC)
+
+
+def persist_checkin(
+    engine: Engine,
+    manager_pid: str,
+    pid: str,
+    week: str,
+    observation: str,
+    note: str | None,
+    now: datetime,
+) -> None:
+    """Persist one manager check-in observation (FR-09, checkin_graph M6)."""
+    from sqlalchemy.orm import Session
+
+    from hr_assistant.platform.db.models import Checkin
+
+    with Session(engine) as s:
+        s.add(
+            Checkin(
+                manager_pid=manager_pid,
+                pid=pid,
+                observation=observation,
+                note=note,
+                week=week,
+                created_at=now,
+            )
+        )
+        s.commit()

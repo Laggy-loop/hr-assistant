@@ -13,11 +13,11 @@ def rrf_fuse(
     dense_rows: Sequence[tuple], lex_rows: Sequence[tuple], rrf_k: int, k_final: int
 ) -> list[RetrievedChunk]:
     """Fuse two ranked lists (rank-1 first). Rows are DB tuples:
-    (chunk_id, doc_id, title, clause_no, version, effective_date, text)."""
+    (chunk_id, doc_id, title, clause_no, version, category, effective_date, text)."""
     by_id: dict[str, RetrievedChunk] = {}
 
     def upsert(row: tuple, rank_attr: str, rank: int) -> None:  # noqa: ANN001
-        chunk_id, doc_id, title, clause_no, version, effective_date, body = row
+        chunk_id, doc_id, title, clause_no, version, category, effective_date, body = row
         rec = by_id.get(chunk_id)
         if rec is None:
             rec = RetrievedChunk(
@@ -26,6 +26,7 @@ def rrf_fuse(
                 doc_title=title,
                 clause_no=clause_no,
                 version=version,
+                category=category,
                 effective_date=effective_date,
                 text=body,
             )

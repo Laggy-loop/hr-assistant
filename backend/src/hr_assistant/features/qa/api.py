@@ -94,12 +94,24 @@ def unanswered_questions(
 @router.post("/documents")
 async def upload_document(
     file: UploadFile,
+    category: str = "company_policy",  # company_policy | labor_ministry (v0.2.0)
     engine: Engine = Depends(get_engine),
     user: AuthUser = Depends(get_auth_user),
 ) -> dict:
-    """HR uploads a policy docx version (FR-03): parse -> ingest -> supersede."""
+    """HR uploads a policy or ministry docx version (FR-03): parse -> ingest -> supersede.
+
+    `category` selects the knowledge-base bucket the citation will name:
+    company_policy (default) or labor_ministry (قوانین وزارت کار)."""
     if user.role != "hr":
         raise ForbiddenError("document upload is HR-only")
+    if category not in ("company_policy", "labor_ministry"):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "title": "invalid category",
+                "detail": "category must be company_policy or labor_ministry",
+            },
+        )
     if not file.filename or not file.filename.endswith(".docx"):
         raise HTTPException(status_code=415, detail={"title": "policy must be a .docx file"})
     import tempfile
@@ -111,7 +123,9 @@ async def upload_document(
     tmp = tmp_dir / (file.filename or "policy.docx")
     tmp.write_bytes(await file.read())
     try:
-        parsed = ingest_version(tmp, engine, get_embedding_provider(), mark_superseded=True)
+        parsed = ingest_version(
+            tmp, engine, get_embedding_provider(), mark_superseded=True, category=category
+        )
     except ValueError as exc:
         raise HTTPException(
             status_code=422, detail={"title": "unparseable policy", "detail": str(exc)}

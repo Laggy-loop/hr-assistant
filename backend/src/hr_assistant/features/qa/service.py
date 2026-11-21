@@ -94,6 +94,7 @@ def _citation(chunk: RetrievedChunk) -> Citation:
         doc_title=chunk.doc_title,
         clause_no=chunk.clause_no,
         version=chunk.version,
+        category=chunk.category,
         effective_date=chunk.effective_date,
     )
 
