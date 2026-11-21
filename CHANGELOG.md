@@ -31,6 +31,20 @@
 - windows-setup.ps1: auto-starts Docker Desktop, compose up --wait with loud
   failure diagnostics, verifies BOTH :8000/health and :5173 before claiming success
 
+## [0.2.0-alpha] — 2026-11-21 (M6 graphs + two-corpus knowledge base)
+
+### Added
+- M6: LangGraph graphs — answer graph (retrieve→generate→verify_respond) in
+  features/qa/graph.py; alert graph with tier-C HR interrupt/resume and checkin
+  graph (ask→interrupt→persist) in features/alerts/graph.py; PostgresSaver
+  checkpointer (same DB, §7) via platform/graph_runtime; feature modules expose
+  lazy graph factories (graphs()).
+- Knowledge-base taxonomy (v0.2.0): document.category = company_policy |
+  labor_ministry (migration 0005); citations now name the source bucket; upload
+  endpoint accepts category; synthetic Ministry-of-Labor reference corpus
+  (clearly marked NOT the official legal text) + golden questions g16-g18.
+- Frontend: api/dev same-origin proxy in Vite dev server.
+
 ## [Unreleased]
 
 ### Added

@@ -5,7 +5,7 @@ from hr_assistant.features.qa.domain.fusion import rrf_fuse
 
 
 def _row(cid: str) -> tuple:
-    return (cid, "doc-x", "تیتل", "1", "v1", "2026-01-01", "متن")
+    return (cid, "doc-x", "تیتل", "1", "v1", "company_policy", "2026-01-01", "متن")
 
 
 def test_rrf_prefers_items_in_both_lists() -> None:

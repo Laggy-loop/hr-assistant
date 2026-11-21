@@ -27,7 +27,7 @@ def chunk_id_for(doc_id: str, version: str, clause_no: str) -> str:
 
 def _doc_type_for(doc_id: str) -> str:
     suffix = doc_id.split("-", 1)[-1]
-    return suffix if suffix in {"leave", "insurance", "benefits"} else "other"
+    return suffix if suffix in {"leave", "insurance", "benefits", "labor"} else "other"
 
 
 def ingest_version(
@@ -35,6 +35,7 @@ def ingest_version(
     engine: Engine,
     embedder: EmbeddingProvider,
     mark_superseded: bool = True,
+    category: str | None = None,
 ) -> ParsedPolicyDoc:
     """Ingest one policy docx version. Returns the parsed doc.
 

@@ -275,6 +275,40 @@ POLICIES: dict[str, dict[str, Any]] = {
     },
 }
 
+# Fictional Ministry of Labor reference material (labor_ministry category).
+# General labor-law TOPICS written from scratch for the prototype - NOT the
+# official legal text; each file carries the synthetic notice. Real statutory
+# wording is pilot content, reviewed for accuracy before use.
+LABOR_DOCS: dict[str, dict[str, Any]] = {
+    "doc-labor-leave": {
+        "title": "قوانین وزارت کار - مرخصی‌ها (نمونه‌ی ساختگی)",
+        "doc_type": "labor",
+        "category": "labor_ministry",
+        "v1_effective": date(2026, 1, 1),
+        "v2_effective": date(2026, 1, 1),  # law text: single version
+        "clauses": {
+            "1": "دوره‌ی مرخصی زایمان برای مادران شاغل مجموعا نُه ماه است و پایان آن به عهدۀ مادر گذاشته می‌شود.",
+            "2": "مرخصی ازدواج و مرخصی bereavement همراهان درجه یک هرکدام سه روز کاری قابل استفاده است.",
+            "3": "مرخصی بدون حقوق با توافق کارگر و کارفرما تا حداکثر دو سال برای ادامه‌ی تحصیل قابل اعطاست.",
+            "4": "در موارد بیماری که، در صورت نیاز به استراحت، مبتنی بر تشخیص پزشک سازمان تأمین اجتماعی باشد، مرخصی استعلاجی جزو مرخصی مریض محسوب می‌شود.",
+            "5": "یک روز در هفته، با حفظ حقوق، به‌عنوان مرخصی هفتگی در نظر گرفته می‌شود.",
+        },
+    },
+    "doc-labor-hours": {
+        "title": "قوانین وزارت کار - ساعات کار و اضافه‌کاری (نمونه‌ی ساختگی)",
+        "doc_type": "labor",
+        "category": "labor_ministry",
+        "v1_effective": date(2026, 1, 1),
+        "v2_effective": date(2026, 1, 1),
+        "clauses": {
+            "1": "ساعت کار کارگر در شبانه‌روز نباید از هشت ساعت تجاوز کند.",
+            "2": "کارکرد اضافه بر ساعات کار عادی، با پرداخت چهل درصد اضافه بر مزد هر ساعت، قابل توافق است.",
+            "3": "روزهای جمعه، روز تعطیل هفتگی کارگران با مزد است.",
+            "4": "کار در شب برای کارگران صنعتگران غیر صنعتی ممنوع است مگر با استثناهای مقرر.",
+        },
+    },
+}
+
 GOLDEN_ITEMS: list[dict[str, Any]] = [
     {
         "q_id": "g01",
@@ -559,6 +593,10 @@ def generate_policies(out_dir: Path) -> None:
         _write_policy_docx(policies_dir / f"{doc_id}-v1.docx", spec, "v1", clauses)
         clauses.update(spec["v2_clauses_patch"])
         _write_policy_docx(policies_dir / f"{doc_id}-v2.docx", spec, "v2", clauses)
+    for doc_id, spec in LABOR_DOCS.items():
+        _write_policy_docx(
+            policies_dir / f"{doc_id}-v1.docx", spec, "v1", spec["clauses"]
+        )
 
 
 def generate_golden(out_path: Path) -> None:

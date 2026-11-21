@@ -15,6 +15,7 @@ class Citation(BaseModel):
     doc_title: str
     clause_no: str
     version: str
+    category: str = "company_policy"
     effective_date: date
 
 

@@ -21,6 +21,8 @@ MESSAGES_FA: dict[str, str] = {
     "escalation_summary_template_fa": "پرسش بی‌پاسخ: «{question}» — نیازمند پاسخ کارشناس انسانی.",
     # POST /chat when no LLM provider is configured
     "llm_not_configured_fa": "مدل زبانی تنظیم نشده است؛ کلید و شناسه‌ی مدل را در فایل .env قرار دهید.",
+    # checkin graph (FR-09): the assistant asks the manager weekly
+    "checkin_question_fa": "این هفته وضعیت کار و حال و روز {name} چطور بود؟ (یک مشاهده‌ی کوتاه)",
     # FR-15: transparency notice (hybrid model)
     "notice_title_fa": "درباره‌ی دستیار منابع انسانی",
     "notice_body_fa": (

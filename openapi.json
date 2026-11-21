@@ -110,6 +110,11 @@
       },
       "Citation": {
         "properties": {
+          "category": {
+            "default": "company_policy",
+            "title": "Category",
+            "type": "string"
+          },
           "chunk_id": {
             "title": "Chunk Id",
             "type": "string"
@@ -262,7 +267,7 @@
   },
   "info": {
     "title": "HR Assistant",
-    "version": "0.1.2-alpha"
+    "version": "0.2.0-alpha"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -830,9 +835,19 @@
     },
     "/api/v1/qa/documents": {
       "post": {
-        "description": "HR uploads a policy docx version (FR-03): parse -> ingest -> supersede.",
+        "description": "HR uploads a policy or ministry docx version (FR-03): parse -> ingest -> supersede.\n\n`category` selects the knowledge-base bucket the citation will name:\ncompany_policy (default) or labor_ministry (قوانین وزارت کار).",
         "operationId": "upload_document_api_v1_qa_documents_post",
         "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "default": "company_policy",
+              "title": "Category",
+              "type": "string"
+            }
+          },
           {
             "in": "header",
             "name": "authorization",

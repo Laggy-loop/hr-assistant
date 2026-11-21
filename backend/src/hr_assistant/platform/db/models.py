@@ -73,7 +73,12 @@ class Document(Base):
     doc_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     version: Mapped[str] = mapped_column(String(16), primary_key=True)
     title: Mapped[str] = mapped_column(String(300))
-    doc_type: Mapped[str] = mapped_column(String(64))  # leave|insurance|benefits|minutes|other
+    doc_type: Mapped[str] = mapped_column(
+        String(64)
+    )  # leave|insurance|benefits|labor|minutes|other
+    # Knowledge-base category (v0.2.0): company_policy | labor_ministry —
+    # citations state WHERE a rule comes from.
+    category: Mapped[str] = mapped_column(String(32), default="company_policy")
     effective_date: Mapped[date] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(16), default="active")
 

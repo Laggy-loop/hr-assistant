@@ -280,6 +280,11 @@ def test_tiers_map_to_fixtures(recompute_result) -> None:
 
 
 def test_tier_c_pending_hr_until_approval(migrated_engine, recompute_result) -> None:
+    # idempotent across runs: restore the tier-C alert to pending first
+    with Session(migrated_engine) as s:
+        for a in s.execute(select(Alert).where(Alert.tier == "C")).scalars().all():
+            a.status = "pending_hr"
+        s.commit()
     with Session(migrated_engine) as s:
         mgr_alert = s.execute(select(Alert).where(Alert.pid == PID["mgr"])).scalar_one()
         assert mgr_alert.status == "pending_hr"
