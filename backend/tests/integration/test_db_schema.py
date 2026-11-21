@@ -99,18 +99,16 @@ def test_migration_is_reversible(tmp_path) -> None:
     from alembic import command as alembic_command
     from sqlalchemy import text as sql_text
 
-    admin = create_engine(
-        "postgresql://hr_assistant:hr_assistant_dev@localhost:5432/postgres",
-        isolation_level="AUTOCOMMIT",
-    )
+    # admin connection: same credentials as DATABASE_URL but the maintenance DB
+    base_url = _db_url()
+    admin_url = base_url.rsplit("/", 1)[0] + "/postgres"
+    admin = create_engine(admin_url, isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         conn.execute(sql_text("DROP DATABASE IF EXISTS hr_reversible"))
         conn.execute(sql_text("CREATE DATABASE hr_reversible"))
 
     saved_url = os.environ.get("DATABASE_URL")
-    os.environ["DATABASE_URL"] = (
-        "postgresql://hr_assistant:hr_assistant_dev@localhost:5432/hr_reversible"
-    )
+    os.environ["DATABASE_URL"] = admin_url.rsplit("/", 1)[0] + "/hr_reversible"
     try:
         cfg = _alembic_cfg()
         alembic_command.downgrade(cfg, "base")
