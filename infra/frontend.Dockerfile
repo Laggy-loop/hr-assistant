@@ -1,9 +1,9 @@
-# Frontend container: Node dev server (Vite). For the demo, dev server is fine;
-# a production build (nginx) can be added later without changing the compose contract.
+# Frontend container: PRODUCTION build served by nginx (multi-stage).
+# The Vite dev server caused intermittent SIGBUS crashes in-container on
+# memory-constrained hosts (2026-11-21); nginx serves the static build and
+# proxies /api + /dev to the backend (see infra/nginx.conf).
 
-# node:22-slim layers were corrupted on first extraction (low-memory machine, 2026-11-19);
-# alpine uses a different, verified layer set.
-FROM node:22-alpine
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
@@ -12,7 +12,12 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 
 COPY frontend ./
+RUN npm run build
 
-EXPOSE 5173
+# Serve stage
+FROM nginx:alpine
 
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+COPY infra/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 80

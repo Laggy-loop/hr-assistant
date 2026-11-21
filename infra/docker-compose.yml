@@ -63,9 +63,14 @@ services:
       dockerfile: infra/frontend.Dockerfile
     container_name: hr-frontend
     ports:
-      - "5173:5173"
+      - "5173:80"
     depends_on:
       - api
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   pgdata:

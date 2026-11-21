@@ -6,6 +6,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[4]  # backend/src/hr_assistant/core/settings.py
@@ -14,11 +15,24 @@ DEFAULT_CONFIG_DIR = REPO_ROOT / "config"
 VALID_ENVS = ("dev", "test", "demo", "pilot")
 
 
+def _read_version() -> str:
+    """Single source of truth: the repo VERSION file (§7.2); env APP_VERSION overrides."""
+    import os
+
+    override = os.environ.get("APP_VERSION")
+    if override:
+        return override
+    version_file = REPO_ROOT / "VERSION"
+    if version_file.exists():
+        return version_file.read_text(encoding="utf-8").strip()
+    return "0.1.0-alpha"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_name: str = "HR Assistant"
-    version: str = "0.1.0-alpha"
+    version: str = ""
     environment: str = "development"  # dev | test | demo | pilot (§5.1 PLATFORM-STANDARDS)
 
     # Local-dev default matches infra/docker-compose.yml; overridden via env in deployment.
@@ -27,6 +41,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     config_dir: str = str(DEFAULT_CONFIG_DIR)
     jwt_secret: str = ""  # dev default in platform/auth; MUST be set outside local dev
+
+    @model_validator(mode="after")
+    def _fill_version(self) -> Settings:
+        # Single source of truth: repo VERSION file (§7.2); APP_VERSION overrides.
+        if not self.version:
+            self.version = _read_version()
+        return self
 
 
 @lru_cache
