@@ -211,7 +211,8 @@ async def upload_minutes(
     from hr_assistant.features.alerts.adapters.minutes_ingest import ingest_minutes_corpus
 
     tmp_dir = Path(tempfile.mkdtemp())
-    tmp = tmp_dir / (file.filename or "minutes.docx")
+    # Standard name so the corpus glob picks up exactly this upload.
+    tmp = tmp_dir / "meeting-upload.docx"
     tmp.write_bytes(await file.read())
     import os
 
