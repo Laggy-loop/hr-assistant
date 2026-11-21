@@ -48,7 +48,7 @@ class FastembedE5(EmbeddingProvider):
     def __init__(self, model: str | None = None) -> None:
         # empty env vars (e.g. "EMBED_MODEL=" in .env) must fall back to the default
         self._model_id = model or os.environ.get("EMBED_MODEL") or EMBED_MODEL_DEFAULT
-        self._model = None
+        self._model: Any = None
 
     def _ensure_model(self) -> Any:
         if self._model is None:
