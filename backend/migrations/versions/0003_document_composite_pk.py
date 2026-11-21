@@ -33,10 +33,12 @@ def upgrade() -> None:
     bind.execute(text("ALTER TABLE document ADD PRIMARY KEY (doc_id, version)"))
     if "version" not in [c["name"] for c in inspect(bind).get_columns("chunk")]:
         bind.execute(text("ALTER TABLE chunk ADD COLUMN version varchar(16) NOT NULL DEFAULT 'v1'"))
-    bind.execute(text(
-        "ALTER TABLE chunk ADD CONSTRAINT chunk_doc_version_fkey "
-        "FOREIGN KEY (doc_id, version) REFERENCES document (doc_id, version)"
-    ))
+    bind.execute(
+        text(
+            "ALTER TABLE chunk ADD CONSTRAINT chunk_doc_version_fkey "
+            "FOREIGN KEY (doc_id, version) REFERENCES document (doc_id, version)"
+        )
+    )
 
 
 def downgrade() -> None:

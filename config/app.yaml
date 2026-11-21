@@ -23,3 +23,14 @@ personal_data:
     - "مزایای من"
     - "بیمه من"
     - "بن من"
+
+
+transparency:
+  # Hybrid transparency model (FR-15): notice + data categories; never alert
+  # content for employees (AT-NOTICE-02). Labels are DEMO defaults — wording
+  # details remain open (QUESTIONS.md Q13).
+  data_categories_fa:
+    - "زمان‌بندی و وضعیت تسک‌های شما (از ابزار تسک‌ها)"
+    - "شمار مشارکت شما در جلسات (از صورت‌جلسه‌ها)"
+    - "مشاهدات کوتاه هفتگی مدیر درباره‌ی کار با شما"
+    - "تاریخچه‌ی پرسش‌های شما از دستیار"

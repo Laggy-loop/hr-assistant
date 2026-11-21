@@ -1,16 +1,345 @@
 /**
- * Test Console placeholder — the nine screens arrive with M5 (§6.2).
- * Internal tool: English labels are acceptable; RTL not required here.
+ * Test Console (§6.2) — dev/test/demo only. English labels OK; product code
+ * must never import this module. Backed by guarded /dev/* routes.
  */
 
-import { fa } from "../shared/i18n/fa";
+import { useCallback, useEffect, useState } from "react";
+import {
+  consoleApi,
+  getMeta,
+  setAuth,
+  type AuditRow,
+  type F2Inspection,
+  type LlmPayload,
+  type Meta,
+  type RetrievalTrace,
+  type Role,
+} from "../shared/api/client";
+
+const TABS = ["data", "time", "f1", "f2", "llm", "eval", "roles", "audit", "flags"] as const;
+
+type Tab = (typeof TABS)[number];
+
+const TAB_LABELS: Record<Tab, string> = {
+  data: "1 · Scenarios & data",
+  time: "2 · Time travel",
+  f1: "3 · F1 inspector",
+  f2: "4 · F2 inspector",
+  llm: "5 · LLM payloads",
+  eval: "6 · Eval runner",
+  roles: "7 · Role switcher",
+  audit: "8 · Audit viewer",
+  flags: "9 · Feature flags",
+};
+
+const PERSONAS = [
+  ["P-INTRO", "introvert, low steady participation — no alert expected"],
+  ["P-TALK", "talkative with gradual drop — alert tier B expected"],
+  ["P-NEW", "new non-critical hire, slipping tasks — tier A expected"],
+  ["P-MGR", "manager, multi-signal drift — tier C (pending HR)"],
+  ["P-CTRL", "stable control — no alert expected"],
+];
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-slate-300 bg-white p-4">
+      <h3 className="text-sm font-bold text-slate-700">{title}</h3>
+      <div className="mt-3">{children}</div>
+    </div>
+  );
+}
+
+function Btn({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+    >
+      {label}
+    </button>
+  );
+}
 
 export default function ConsolePage() {
+  const [tab, setTab] = useState<Tab>("data");
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [log, setLog] = useState<string[]>([]);
+
+  const say = useCallback(
+    (line: string) => setLog((l) => [`${new Date().toLocaleTimeString()} — ${line}`, ...l].slice(0, 8)),
+    [],
+  );
+  useEffect(() => {
+    getMeta().then(setMeta).catch(() => setMeta(null));
+  }, []);
+
+  async function run(label: string, fn: () => Promise<string>) {
+    try {
+      say(`${label}: ${await fn()}`);
+    } catch (err) {
+      say(`${label} FAILED: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   return (
-    <section className="mx-auto w-full max-w-2xl px-6 py-10" dir="ltr">
-      <h1 className="text-2xl font-bold text-slate-900">{fa.console.heading}</h1>
-      <p className="mt-3 text-sm text-slate-600">{fa.console.body}</p>
-      <p className="mt-4 text-xs text-slate-500">{fa.console.screensNote}</p>
+    <section dir="ltr" className="mx-auto w-full max-w-4xl px-6 py-8 text-slate-900">
+      <h1 className="text-xl font-bold">Test Console</h1>
+      <p className="mt-1 text-xs text-slate-500">
+        env: {meta?.env ?? "?"} · version: {meta?.version ?? "?"} · enabled:{" "}
+        {meta?.enabled_features.join(", ") ?? "?"}
+      </p>
+
+      <div className="mt-4 flex flex-wrap gap-1">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`rounded px-2.5 py-1 text-xs font-semibold ${
+              tab === t ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {TAB_LABELS[t]}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 space-y-4">
+        {tab === "data" && (
+          <Section title="Scenarios & data — one-click seed/reset (personas: P-INTRO, P-TALK, P-NEW, P-MGR, P-CTRL, informal)">
+            <div className="flex flex-wrap gap-2">
+              <Btn
+                label="POST /dev/seed"
+                onClick={() => run("seed", async () => `seeded people: ${(await consoleApi.seed()).seeded_people}`)}
+              />
+              <Btn
+                label="POST /dev/reset"
+                onClick={() => run("reset", async () => `reset ok, people: ${(await consoleApi.reset()).seeded_people}`)}
+              />
+            </div>
+            <ul className="mt-3 space-y-1 text-xs text-slate-600">
+              {PERSONAS.map(([id, note]) => (
+                <li key={id}>
+                  <b>{id}</b> — {note}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {tab === "time" && (
+          <Section title="Time travel — advance the fake clock, then recompute via the alerts API (impersonate HR in tab 7)">
+            <div className="flex flex-wrap gap-2">
+              <Btn label="+1 week" onClick={() => run("clock+1w", async () => (await consoleApi.clockAdvance(0, 1)).now)} />
+              <Btn label="+4 weeks" onClick={() => run("clock+4w", async () => (await consoleApi.clockAdvance(0, 4)).now)} />
+              <Btn label="+1 day" onClick={() => run("clock+1d", async () => (await consoleApi.clockAdvance(1, 0)).now)} />
+            </div>
+          </Section>
+        )}
+
+        {tab === "f1" && <F1Inspector />}
+
+        {tab === "f2" && <F2Inspector />}
+
+        {tab === "llm" && <LlmPayloads />}
+
+        {tab === "eval" && <EvalRunner />}
+
+        {tab === "roles" && <RoleSwitcher say={say} />}
+
+        {tab === "audit" && <AuditViewer />}
+
+        {tab === "flags" && (
+          <Section title="Feature flags + /api/v1/meta (read-only)">
+            <pre className="overflow-x-auto rounded bg-slate-900 p-3 text-xs text-emerald-300">
+              {JSON.stringify(meta, null, 2)}
+            </pre>
+          </Section>
+        )}
+
+        {log.length > 0 && (
+          <Section title="Console log">
+            <ul className="space-y-1 text-xs text-slate-600">
+              {log.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </div>
     </section>
+  );
+}
+
+function F1Inspector() {
+  const [question, setQuestion] = useState("سهمیه مرخصی استحقاقی سالانه چند روز است؟");
+  const [result, setRetrievalTrace] = useState<RetrievalTrace | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function trace() {
+    setBusy(true);
+    try {
+      setRetrievalTrace(await consoleApi.retrievalTrace(question));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title="F1 inspector — retrieved chunks (scores), verdict, answer for a question">
+      <div className="flex gap-2">
+        <input
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+        />
+        <Btn label="trace" onClick={trace} />
+      </div>
+      {busy && <p className="mt-2 text-xs">running…</p>}
+      {result && (
+        <div className="mt-3 space-y-2">
+          <p className="text-xs">
+            verdict: <b>{result.verdict}</b>
+          </p>
+          <p className="rounded bg-slate-50 p-2 text-xs">{result.answer || "—"}</p>
+          <ul className="space-y-1 text-xs">
+            {result.chunks.map((c, i) => (
+              <li key={i} className="rounded bg-slate-50 p-2">
+                {String(c.chunk_id)} · score {String(c.score)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function F2Inspector() {
+  const [pid, setPid] = useState("");
+  const [data, setData] = useState<F2Inspection | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function inspect() {
+    setBusy(true);
+    try {
+      setData(await consoleApi.f2Inspector(pid.trim()));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title="F2 inspector — signal series, baseline, deviations, why-no-alert reasons (full pid from alerts API or people.json)">
+      <div className="flex gap-2">
+        <input
+          value={pid}
+          onChange={(e) => setPid(e.target.value)}
+          placeholder="p-…"
+          className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+        />
+        <Btn label="inspect" onClick={inspect} />
+      </div>
+      {busy && <p className="mt-2 text-xs">running…</p>}
+      {data && (
+        <div className="mt-3 space-y-2 text-xs">
+          <p>
+            deviating signals: <b>{data.deviating_signals.join(", ") || "none"}</b>
+          </p>
+          {data.why_no_alert.length > 0 && (
+            <p className="rounded bg-amber-50 p-2">why no alert: {data.why_no_alert.join(" · ")}</p>
+          )}
+          <pre className="overflow-x-auto rounded bg-slate-900 p-2 text-emerald-300">
+            {JSON.stringify({ baselines: data.baselines, deviations: data.deviations }, null, 1)}
+          </pre>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function LlmPayloads() {
+  const [payloads, setPayloads] = useState<LlmPayload[] | null>(null);
+  return (
+    <Section title="LLM payload recorder — outbound payloads (proves only pids are sent, AT-LLM-01)">
+      <Btn label="GET /dev/llm-payloads" onClick={() => consoleApi.llmPayloads().then((r) => setPayloads(r.payloads))} />
+      {payloads && (
+        <pre className="mt-3 max-h-64 overflow-auto rounded bg-slate-900 p-2 text-xs text-emerald-300">
+          {JSON.stringify(payloads, null, 1).slice(0, 4000)}
+        </pre>
+      )}
+    </Section>
+  );
+}
+
+function EvalRunner() {
+  const [result, setResult] = useState<{ hit_rate: number; target: number; active_versions: string[] } | null>(null);
+  return (
+    <Section title="Eval runner — golden-set retrieval metrics (corpus must be ingested via make eval first)">
+      <Btn label="POST /dev/eval/run" onClick={() => consoleApi.evalRun().then(setResult)} />
+      {result && (
+        <p className="mt-3 text-xs">
+          hit_rate = <b>{result.hit_rate}</b> (target {result.target}) · active:{" "}
+          {result.active_versions.join(", ")}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+function RoleSwitcher({ say }: { say: (line: string) => void }) {
+  const roles: Role[] = ["employee", "manager", "hr", "ceo"];
+  return (
+    <Section title="Role switcher — impersonate a demo role (sets the console JWT)">
+      <div className="flex flex-wrap gap-2">
+        {roles.map((r) => (
+          <Btn
+            key={r}
+            label={r}
+            onClick={() =>
+              consoleApi
+                .impersonate(r)
+                .then((res) => {
+                  setAuth(res.token, res.role);
+                  say(`switched to ${r} (${res.pid.slice(0, 10)}…)`);
+                })
+                .catch((err) => say(`impersonate ${r} failed: ${String(err)}`))
+            }
+          />
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function AuditViewer() {
+  const [rows, setRows] = useState<AuditRow[] | null>(null);
+  return (
+    <Section title="Audit viewer — recent audit rows (FR-14)">
+      <Btn label="refresh" onClick={() => consoleApi.audit().then((r) => setRows(r.rows))} />
+      {rows && (
+        <table className="mt-3 w-full text-xs">
+          <thead>
+            <tr className="text-left text-slate-500">
+              <th>at</th>
+              <th>actor</th>
+              <th>action</th>
+              <th>object</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} className="border-t border-slate-100">
+                <td>{r.at?.slice(0, 19)}</td>
+                <td>{r.actor_pid?.slice(0, 10)}</td>
+                <td>{r.action}</td>
+                <td>
+                  {r.object_type}/{r.object_id}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Section>
   );
 }

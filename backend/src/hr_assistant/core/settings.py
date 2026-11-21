@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
     config_dir: str = str(DEFAULT_CONFIG_DIR)
+    jwt_secret: str = ""  # dev default in platform/auth; MUST be set outside local dev
 
 
 @lru_cache
