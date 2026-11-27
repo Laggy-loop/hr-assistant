@@ -2,7 +2,8 @@
 embed_model), question audit columns (grounding, llm_model, llm_latency_ms,
 prompt_version), golden_item table, kb_access table.
 
-Idempotent by inspection.
+Idempotent by inspection; the NEW tables use CREATE TABLE IF NOT EXISTS +
+idempotent INSERTs (a cached Inspector reports stale has_table results mid-chain).
 """
 
 from alembic import op
@@ -49,11 +50,13 @@ def upgrade() -> None:
     if not _has_column(bind, "question", "prompt_version"):
         bind.execute(text("ALTER TABLE question ADD COLUMN prompt_version varchar(32)"))
 
-    if not _has_table(bind, "golden_item"):
-        bind.execute(
-            text(
-                """
-                CREATE TABLE golden_item (
+    # NOTE: no _has_table() guard here - SQLAlchemy's cached Inspector reports
+    # stale results mid-chain on a fresh full upgrade; IF NOT EXISTS + an
+    # idempotent INSERT is deterministic instead.
+    bind.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS golden_item (
                     id           varchar(64) PRIMARY KEY,
                     question_fa  text        NOT NULL,
                     expected_status varchar(16) NOT NULL,
@@ -68,28 +71,27 @@ def upgrade() -> None:
             )
         )
 
-    if not _has_table(bind, "kb_access"):
-        bind.execute(
-            text(
-                """
-                CREATE TABLE kb_access (
-                    category varchar(32) NOT NULL,
-                    role     varchar(16) NOT NULL,
-                    PRIMARY KEY (category, role)
-                )
-                """
+    bind.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS kb_access (
+                category varchar(32) NOT NULL,
+                role     varchar(16) NOT NULL,
+                PRIMARY KEY (category, role)
             )
+            """
         )
-        bind.execute(
-            text(
-                "INSERT INTO kb_access (category, role) VALUES "
-                "('company_policy', 'employee'), ('company_policy', 'manager'), "
-                "('company_policy', 'hr'), ('company_policy', 'ceo'), "
-                "('labor_ministry', 'employee'), ('labor_ministry', 'manager'), "
-                "('labor_ministry', 'hr'), ('labor_ministry', 'ceo') "
-                "ON CONFLICT DO NOTHING"
-            )
+    )
+    bind.execute(
+        text(
+            "INSERT INTO kb_access (category, role) VALUES "
+            "('company_policy', 'employee'), ('company_policy', 'manager'), "
+            "('company_policy', 'hr'), ('company_policy', 'ceo'), "
+            "('labor_ministry', 'employee'), ('labor_ministry', 'manager'), "
+            "('labor_ministry', 'hr'), ('labor_ministry', 'ceo') "
+            "ON CONFLICT DO NOTHING"
         )
+    )
 
 
 def downgrade() -> None:
