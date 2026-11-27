@@ -24,9 +24,16 @@ MODULE = FeatureModule(
 def build_answer_graph_factory() -> Any:
     from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider
     from hr_assistant.platform.db.session import get_engine
+    from hr_assistant.platform.graph_runtime import get_postgres_checkpointer
     from hr_assistant.platform.llm.adapter import get_llm_adapter
 
-    return build_answer_graph(get_engine(), get_llm_adapter(), get_embedding_provider())
+    try:
+        checkpointer = get_postgres_checkpointer()
+    except Exception:  # noqa: BLE001 - no DB: run without resumability
+        checkpointer = None
+    return build_answer_graph(
+        get_engine(), get_llm_adapter(), get_embedding_provider(), checkpointer=checkpointer
+    )
 
 
 def _router() -> APIRouter:

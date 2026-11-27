@@ -66,6 +66,23 @@ class _NullSource:
         return None
 
 
+def personal_answer_text(engine: Engine, asker_pid: str, question: str) -> str:
+    """Personal path step (FR-05): answer from the PersonalDataSource port.
+
+    Shared by `answer_question` and the answer graph's `respond` node
+    (single source of truth — FR-GRAPH-01). Intent matching is done by the
+    caller (route node / answer_question) on the normalized text."""
+    app_config = load_app_config()
+    status = person_status(engine, asker_pid)
+    source_disabled = not app_config.get("personal_data", {}).get("enabled", True)
+    source = (
+        SyntheticPersonalSource(app_config)
+        if not source_disabled and status == "formal"
+        else _NullSource()
+    )
+    return personal_answer_for(asker_pid, source, app_config)
+
+
 def build_context_block(chunks: list[RetrievedChunk]) -> str:
     lines = [
         f"[{c.chunk_id}] (doc: {c.doc_title}, ماده {c.clause_no}, version {c.version})\n{c.text}"
@@ -117,14 +134,7 @@ def answer_question(
 
     # --- personal-intent path (FR-05): answers from the PersonalDataSource, not policy
     if is_personal_intent(normalized, app_config):
-        status = person_status(engine, asker_pid)
-        source_disabled = not app_config.get("personal_data", {}).get("enabled", True)
-        source = (
-            SyntheticPersonalSource(app_config)
-            if not source_disabled and status == "formal"
-            else _NullSource()
-        )
-        text = personal_answer_for(asker_pid, source, app_config)
+        text = personal_answer_text(engine, asker_pid, question)
         persist_answered(engine, asker_pid, question, text, [], now)
         return Answer(status="answered", text_fa=text, citations=[])
 

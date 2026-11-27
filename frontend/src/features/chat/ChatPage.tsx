@@ -33,6 +33,18 @@ function CitationChips({ answer }: { answer: Answer }) {
   );
 }
 
+// FR-GRAPH-04: one conversation id per browser session — the backend keys the
+// LangGraph checkpoint thread on qa:{pid}:{conversation_id}.
+function sessionConversationId(): string {
+  const KEY = "hr_conversation_id";
+  let id = sessionStorage.getItem(KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    sessionStorage.setItem(KEY, id);
+  }
+  return id;
+}
+
 export default function ChatPage() {
   const [question, setQuestion] = useState("");
   const [state, setState] = useState<ChatState>({ kind: "empty" });
@@ -43,7 +55,10 @@ export default function ChatPage() {
     if (!trimmed) return;
     setState({ kind: "loading" });
     try {
-      const resp = await askChat({ question: trimmed });
+      const resp = await askChat({
+        question: trimmed,
+        conversation_id: sessionConversationId(),
+      });
       setState({ kind: "done", answer: resp.answer });
     } catch (err) {
       setState({ kind: "error", message: err instanceof Error ? err.message : String(err) });

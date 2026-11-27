@@ -19,11 +19,22 @@ def new_question_id() -> str:
     return f"q-{uuid.uuid4().hex[:12]}"
 
 
-def persist_unknown(engine: Engine, asker_pid: str, question_text: str, now: datetime) -> str:
+def persist_unknown(
+    engine: Engine,
+    asker_pid: str,
+    question_text: str,
+    now: datetime,
+    reason: str | None = None,
+    trace: list | None = None,
+    conversation_id: str | None = None,
+) -> str:
     """FR-04: question row (unknown) + escalation with a conversation summary.
 
     Escalation shares the question's q_id (BUILD-SPEC §3: one per question);
     the returned value is what Answer.escalation_id carries.
+
+    `reason` is the §6.3 code (out_of_scope | weak_retrieval | ungrounded |
+    llm_error); `trace`/`conversation_id` persist the graph run (FR-GRAPH-04/06).
     """
     from hr_assistant.platform.db.models import Escalation, Question
 
@@ -37,10 +48,12 @@ def persist_unknown(engine: Engine, asker_pid: str, question_text: str, now: dat
                 text=question_text,
                 answer_status="unknown",
                 created_at=now,
+                conversation_id=conversation_id,
+                trace=trace,
             )
         )
         s.flush()  # explicit: default flush order is alphabetical (escalation < question)
-        s.add(Escalation(q_id=q_id, summary=summary, status="open"))
+        s.add(Escalation(q_id=q_id, summary=summary, status="open", reason=reason))
         s.commit()
         return q_id
 
@@ -52,6 +65,8 @@ def persist_answered(
     text_fa: str,
     citations: list[Citation],
     now: datetime,
+    trace: list | None = None,
+    conversation_id: str | None = None,
 ) -> str:
     from hr_assistant.platform.db.models import Answer as AnswerRow
     from hr_assistant.platform.db.models import Question
@@ -65,6 +80,8 @@ def persist_answered(
                 text=question_text,
                 answer_status="answered",
                 created_at=now,
+                conversation_id=conversation_id,
+                trace=trace,
             )
         )
         s.flush()  # explicit: default flush order is alphabetical (answer < question)
@@ -78,6 +95,21 @@ def persist_answered(
         )
         s.commit()
         return q_id
+
+
+def update_trace(engine: Engine, q_id: str, trace: list) -> None:
+    """FR-GRAPH-06: write the COMPLETE node trace after the graph run.
+
+    Nodes persist their rows before the tracing wrapper appends the final
+    node's own entry, so run_answer_graph calls this once with the full trace.
+    """
+    from hr_assistant.platform.db.models import Question
+
+    with Session(engine) as s:
+        q = s.get(Question, q_id)
+        if q is not None:
+            q.trace = trace
+            s.commit()
 
 
 def person_status(engine: Engine, pid: str) -> str | None:

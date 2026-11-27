@@ -17,8 +17,8 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from hr_assistant.core.errors import AppError, ForbiddenError
-from hr_assistant.features.qa.schemas import ChatRequest, ChatResponse
-from hr_assistant.features.qa.service import answer_question
+from hr_assistant.features.qa.graph import run_answer_graph
+from hr_assistant.features.qa.schemas import Answer, ChatRequest, ChatResponse
 from hr_assistant.platform.audit import audit as write_audit
 from hr_assistant.platform.auth import AuthUser, get_auth_user
 from hr_assistant.platform.db.models import Escalation, Question
@@ -46,20 +46,27 @@ def chat(
     engine: Engine = Depends(get_engine),
     adapter: LLMAdapter = Depends(get_llm_adapter),
 ) -> ChatResponse:
+    """F1 over the fixed §3 answer graph (FR-GRAPH-01). LLM* errors are
+    re-raised by run_answer_graph and mapped to problem responses here (D3/D5)."""
     asker = req.asker_pid or _demo_asker_pid()
     try:
         from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider
 
-        answer = answer_question(
+        result = run_answer_graph(
             question=req.question,
             asker_pid=asker,
             engine=engine,
             adapter=adapter,
             embedder=get_embedding_provider(),
+            conversation_id=req.conversation_id,
         )
     except AppError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.to_problem()) from exc
-    return ChatResponse(answer=answer)
+    return ChatResponse(
+        answer=Answer(**result["answer"]),
+        q_id=result.get("q_id"),
+        conversation_id=result.get("conversation_id"),
+    )
 
 
 @router.get("/questions/unanswered")

@@ -264,7 +264,9 @@ def test_at_llm_03_qa_chat_returns_502_problem(monkeypatch):
     def _raise(*args, **kwargs):  # noqa: ANN002, ANN003
         raise LLMAuthError("HTTP 401: bad key")
 
-    monkeypatch.setattr(qa_api, "answer_question", _raise)
+    # FR-GRAPH-01 (M6.2): the API path runs run_answer_graph — patch THAT;
+    # the error still propagates through the same AppError -> problem mapping.
+    monkeypatch.setattr(qa_api, "run_answer_graph", _raise)
     app = create_app()
     app.dependency_overrides[get_engine] = lambda: None
     with TestClient(app) as client:

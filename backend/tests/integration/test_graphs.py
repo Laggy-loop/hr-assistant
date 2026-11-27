@@ -27,7 +27,7 @@ from langgraph.types import Command  # noqa: E402
 from hr_assistant.core.ids import pseudonymize  # noqa: E402
 from hr_assistant.features.alerts.graph import build_alert_graph, build_checkin_graph  # noqa: E402
 from hr_assistant.features.alerts.service import recompute_alerts  # noqa: E402
-from hr_assistant.features.qa.graph import build_answer_graph  # noqa: E402
+from hr_assistant.features.qa.graph import build_answer_graph, run_answer_graph  # noqa: E402
 from hr_assistant.platform.db.models import Alert, Checkin  # noqa: E402
 from hr_assistant.platform.db.seed import seed  # noqa: E402
 from hr_assistant.platform.graph_runtime import make_memory_checkpointer  # noqa: E402
@@ -284,3 +284,86 @@ class _MockEmbedder:
         from hr_assistant.features.qa.adapters.embeddings import MockEmbedding
 
         return MockEmbedding().embed_query(text)
+
+
+# --- SRS v0.2.2 AT-GRAPH-01/02: trace recorded, llm_error propagated --------------
+
+
+def test_at_graph_01_trace_recorded_and_persisted(migrated_engine) -> None:
+    """AT-GRAPH-01: /qa/chat path executes the fixed node order; the trace is
+    returned and persisted to question.trace (FR-GRAPH-06)."""
+    from sqlalchemy.orm import Session as _Session
+
+    from hr_assistant.platform.db.models import Question as _Question
+
+    conv = "conv-at-graph-01"
+    result = run_answer_graph(
+        question="سهمیه مرخصی استحقاقی سالانه چند روز است؟",
+        asker_pid=pseudonymize("intro"),
+        engine=migrated_engine,
+        adapter=LLMAdapter(provider_instance=_EchoAnswerProvider(mode="echo")),
+        embedder=_MockEmbedder(),
+        conversation_id=conv,
+    )
+    nodes = [t["node"] for t in result["trace"]]
+    # fixed §3 order for the policy/answered path (FR-GRAPH-02)
+    assert nodes == [
+        "guard_input",
+        "route",
+        "retrieve",
+        "gate_retrieval",
+        "generate",
+        "verify",
+        "grounding_check",
+        "guard_output",
+        "respond",
+    ]
+    assert all(set(t) == {"node", "ms", "outcome"} for t in result["trace"])
+    assert result["conversation_id"] == conv and result["q_id"]
+    with _Session(migrated_engine) as s:
+        row = s.get(_Question, result["q_id"])
+        assert row is not None and row.trace
+        assert [t["node"] for t in row.trace] == nodes
+        assert row.conversation_id == conv
+
+
+def test_at_graph_02_llm_timeout_maps_to_504_and_persists_reason(migrated_engine) -> None:
+    """AT-GRAPH-02 (D3/D5): LLMTimeout in generate -> typed 504 raised, question
+    saved with escalation reason llm_error — never shown as «نمی‌دانم»."""
+    from sqlalchemy.orm import Session as _Session
+
+    from hr_assistant.platform.db.models import Escalation as _Escalation
+    from hr_assistant.platform.db.models import Question as _Question
+    from hr_assistant.platform.llm.errors import LLMTimeout
+
+    class _TimeoutProvider:
+        def chat(self, messages, schema=None):  # noqa: ANN001, ANN202
+            raise LLMTimeout("LLM_TIMEOUT_S exceeded")
+
+        def embed(self, texts):  # noqa: ANN001, ANN202
+            raise NotImplementedError
+
+    with pytest.raises(LLMTimeout):
+        run_answer_graph(
+            question="مدت دوره آزمایشی چقدر است؟",
+            asker_pid=pseudonymize("intro"),
+            engine=migrated_engine,
+            adapter=LLMAdapter(provider_instance=_TimeoutProvider()),
+            embedder=_MockEmbedder(),
+        )
+    with _Session(migrated_engine) as s:
+        esc = (
+            s.execute(
+                select(_Escalation)
+                .where(_Escalation.reason == "llm_error")
+                .order_by(_Escalation.created_at.desc())
+                .limit(1)
+            )
+            .scalars()
+            .first()
+        )
+        assert esc is not None
+        q = s.get(_Question, esc.q_id)
+        assert q is not None
+        trace_nodes = [t["node"] for t in (q.trace or [])]
+        assert trace_nodes[-1] == "llm_error"

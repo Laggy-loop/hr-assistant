@@ -88,6 +88,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if settings.environment not in ("test",):
                 raise
 
+        # FR-GRAPH-04: the PostgresSaver lives in the SAME database and is
+        # created once per process; contract tests without a DB degrade to None.
+        try:
+            from hr_assistant.platform.graph_runtime import get_postgres_checkpointer
+
+            app.state.checkpointer = get_postgres_checkpointer()
+        except Exception:  # noqa: BLE001
+            app.state.checkpointer = None
+
         _run_probe()
 
         async def _reprobe_loop() -> None:
