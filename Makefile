@@ -1,7 +1,7 @@
 # Makefile — logic lives in scripts/*.sh (works wherever make + bash exist).
 # Targets per PLATFORM-STANDARDS §5.3 and BUILD-SPEC §14.
 
-.PHONY: setup dev dev-host down test test-unit test-integration test-contract test-e2e test-live eval seed reset demo lint typecheck format release
+.PHONY: setup dev dev-host down test test-unit test-integration test-contract test-e2e test-live eval seed reset demo lint typecheck format release llm-models llm-smoke
 
 setup:
 	bash scripts/setup.sh
@@ -56,3 +56,9 @@ format:
 
 release:
 	bash scripts/release.sh
+
+llm-models:
+	bash scripts/llm_models.sh
+
+llm-smoke:
+	bash scripts/llm_smoke.sh

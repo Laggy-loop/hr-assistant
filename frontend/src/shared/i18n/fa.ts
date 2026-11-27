@@ -18,6 +18,10 @@ export const fa = {
     logout: "خروج",
     loginRequired: "برای این بخش وارد شوید.",
     metaError: "اتصال به سامانه برقرار نشد.",
+    llmStatusOk: "مدل زبانی متصل است",
+    llmStatusDegraded: "وضعیت مدل زبانی نامشخص است",
+    llmStatusDown: "مدل زبانی در دسترس نیست",
+    llmStatusTitle: "وضعیت مدل زبانی",
   },
   chat: {
     heading: "گفت‌وگو با دستیار منابع انسانی",

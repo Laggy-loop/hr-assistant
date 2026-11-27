@@ -1,4 +1,4 @@
-"""LLM adapter (BUILD-SPEC FR-16).
+"""LLM adapter (BUILD-SPEC FR-16, SRS v0.2.2 §2.2).
 
 Every LLM call in the product goes through `LLMAdapter`. The adapter:
 
@@ -9,10 +9,14 @@ Every LLM call in the product goes through `LLMAdapter`. The adapter:
    display name raises `PrivacyViolationError` BEFORE the provider is
    contacted (AT-LLM-01). Passing `pid`s only is therefore enforced, not
    merely encouraged.
-3. Selects the provider from env (`LLM_PROVIDER`): `anthropic` (default),
-   `openai_compat`, or `fake` (deterministic, records payloads — default for
-   test/demo per PLATFORM-STANDARDS §5.2). Model ids come from env, never
-   hard-coded (PRD §7.2 "قابل تعویض بودن لایه مدل").
+3. Selects the provider from env (`LLM_PROVIDER`) via the validated
+   `LLMSettings` (platform/llm/settings.py): `anthropic`, `openai_compat`, or
+   `fake` (deterministic, records payloads — default for test/demo per
+   PLATFORM-STANDARDS §5.2). Model ids come from env, never hard-coded
+   (PRD §7.2 "قابل تعویض بودن لایه مدل").
+4. `get_llm_adapter()` is a process-wide singleton: one adapter = one
+   long-lived provider client per process (FR-LLM-12). `reset_llm_adapter()`
+   clears it for tests that change env.
 
 Structured output (`schema=...`) is a JSON-Schema dict; providers translate
 it to their native mechanism, falling back to prompt-level instructions.
@@ -20,12 +24,12 @@ it to their native mechanism, falling back to prompt-level instructions.
 
 from __future__ import annotations
 
+import time
 from typing import Any
-
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from hr_assistant.platform.llm.parsing import parse_structured
 from hr_assistant.platform.llm.providers.fake import FakeProvider
+from hr_assistant.platform.llm.settings import LLMSettings
 from hr_assistant.platform.llm.types import ChatMessage, ProviderName
 
 __all__ = [
@@ -36,6 +40,10 @@ __all__ = [
     "PrivacyViolationError",
     "ProviderName",
     "parse_structured",
+    "probe_llm",
+    "list_models",
+    "get_llm_adapter",
+    "reset_llm_adapter",
 ]
 
 
@@ -67,17 +75,6 @@ class IdentityRegistry:
                 )
 
 
-class LLMSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
-
-    llm_provider: ProviderName = "anthropic"
-    anthropic_model: str = ""  # model id from env; never hard-coded
-    anthropic_api_key: str = ""
-    openai_compat_base_url: str = ""
-    openai_compat_model: str = ""
-    openai_compat_api_key: str = ""
-
-
 class LLMAdapter:
     """Single entry point for chat and embedding calls."""
 
@@ -92,9 +89,11 @@ class LLMAdapter:
         # provider_name is a plain str: injected instances report "custom".
         if provider_instance is not None:
             self.provider_name: str = "custom"
+            self.settings = LLMSettings()
             self._provider: Any = provider_instance
             return
         settings = LLMSettings()
+        self.settings = settings
         self.provider_name = str(provider or settings.llm_provider)
         self._provider = self._build_provider(self.provider_name, settings)
 
@@ -122,6 +121,7 @@ class LLMAdapter:
                 base_url=settings.openai_compat_base_url,
                 model=settings.openai_compat_model,
                 api_key=settings.openai_compat_api_key,
+                settings=settings,
             )
         raise ValueError(f"unknown LLM provider: {name!r}")
 
@@ -136,12 +136,93 @@ class LLMAdapter:
         self.registry.scan_messages([{"role": "user", "content": t} for t in texts])
         return self._provider.embed(texts)
 
+    def close(self) -> None:
+        """Release the provider's transport, if it holds one."""
+        closer = getattr(self._provider, "close", None)
+        if callable(closer):
+            closer()
+
 
 def get_adapter(provider: ProviderName | None = None) -> LLMAdapter:
     """Convenience factory; honours LLM_PROVIDER via env when provider is None."""
     return LLMAdapter(provider=provider)
 
 
+_adapter_singleton: LLMAdapter | None = None
+
+
 def get_llm_adapter() -> LLMAdapter:
-    """Build an adapter from env (API dependency; raises on unconfigured provider)."""
-    return LLMAdapter()
+    """Process-wide adapter (FR-LLM-12: one adapter = one client per process).
+
+    Builds on first call, reuses afterwards. Raises on an unconfigured
+    provider outside the test env (AT-LLM-02) — the app factory calls this
+    once at startup, so a bad LLM_PROVIDER fails fast, not per-request.
+    """
+    global _adapter_singleton
+    if _adapter_singleton is None:
+        _adapter_singleton = LLMAdapter()
+    return _adapter_singleton
+
+
+def reset_llm_adapter() -> None:
+    """Drop the singleton (tests that monkeypatch env must call this first)."""
+    global _adapter_singleton
+    if _adapter_singleton is not None:
+        _adapter_singleton.close()
+        _adapter_singleton = None
+
+
+def probe_llm(adapter: LLMAdapter) -> dict[str, Any]:
+    """One tiny chat against the configured model (SRS v0.2.2 FR-LIVE-01).
+
+    Returns {ok, model, latency_ms, checked_at, error}. Never raises.
+    """
+    from datetime import UTC, datetime
+
+    started = time.perf_counter()
+    checked_at = datetime.now(UTC).isoformat()
+    model_id = (
+        getattr(adapter._provider, "model", None)
+        or adapter.settings.openai_compat_model
+        or adapter.settings.anthropic_model
+        or adapter.provider_name
+    )
+    try:
+        adapter.chat([{"role": "user", "content": "Reply with: ok"}])
+        return {
+            "ok": True,
+            "model": model_id,
+            "latency_ms": int((time.perf_counter() - started) * 1000),
+            "checked_at": checked_at,
+            "error": None,
+        }
+    except Exception as exc:  # noqa: BLE001 - the probe must never raise
+        return {
+            "ok": False,
+            "model": model_id,
+            "latency_ms": int((time.perf_counter() - started) * 1000),
+            "checked_at": checked_at,
+            "error": str(exc)[:300],
+        }
+
+
+def list_models() -> list[str]:
+    """GET {base}/models for the openai_compat provider (SRS FR-LLM-03,
+    `make llm-models`). Raises typed errors on auth/config problems."""
+    import httpx
+
+    from hr_assistant.platform.llm.errors import LLMUnavailable
+
+    settings = LLMSettings()
+    if settings.llm_provider != "openai_compat" or not settings.openai_compat_base_url:
+        raise LLMUnavailable("llm-models needs LLM_PROVIDER=openai_compat and a base URL")
+    headers = {}
+    if settings.openai_compat_api_key:
+        headers["authorization"] = f"Bearer {settings.openai_compat_api_key}"
+    resp = httpx.get(
+        settings.openai_compat_base_url.rstrip("/") + "/models",
+        headers=headers,
+        timeout=settings.llm_timeout_s,
+    )
+    resp.raise_for_status()
+    return [m["id"] for m in resp.json().get("data", [])]

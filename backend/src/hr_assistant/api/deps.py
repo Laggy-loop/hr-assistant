@@ -29,7 +29,11 @@ def get_settings_dep() -> Settings:
 
 
 def get_llm_adapter() -> Any:
-    """Build the LLM adapter per request (provider/keys from env)."""
-    from hr_assistant.platform.llm.adapter import LLMAdapter
+    """Process-wide LLM adapter (FR-LLM-12: one adapter = one client per process).
 
-    return LLMAdapter()
+    Delegates to the platform singleton, so the app factory (app.state) and
+    every feature dependency share the same instance. Raises on an
+    unconfigured provider outside the test env (AT-LLM-02)."""
+    from hr_assistant.platform.llm.adapter import get_llm_adapter as _singleton
+
+    return _singleton()

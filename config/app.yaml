@@ -1,6 +1,10 @@
 # Application-level configuration (M3).
 # Every value is DEMO_DEFAULT — not validated; calibrate in pilot.
 
+llm:
+  # FR-LIVE-04: background re-probe interval for the LLM status (seconds).
+  probe_interval_s: 300
+
 personal_data:
   # FR-05: personal answers via a PersonalDataSource interface. The prototype
   # ships a deterministic synthetic implementation; the real connector is an
