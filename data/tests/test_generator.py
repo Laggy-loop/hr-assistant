@@ -182,11 +182,20 @@ def test_v2_differs_in_exactly_one_clause(generated, doc_id: str) -> None:
 
 def test_golden_items_reference_existing_clauses(generated) -> None:
     golden = _jsonl(generated["golden1"])
+    # FR-GT-02: in_scope items may also target the labor_ministry docs
     clauses = {
         doc: _clauses(generated["out1"] / "policies" / f"{doc}-v1.docx")
-        for doc in ("doc-leave", "doc-insurance", "doc-benefits")
+        for doc in (
+            "doc-leave",
+            "doc-insurance",
+            "doc-benefits",
+            "doc-labor-leave",
+            "doc-labor-hours",
+        )
     }
-    answerable = [g for g in golden if g["answerable"]]
+    # FR-GT-02: the clause-reference guarantee applies to in_scope items only
+    # (personal items are answerable but target no policy clause)
+    answerable = [g for g in golden if g.get("kind", "in_scope") == "in_scope"]
     assert len(answerable) >= 10
     assert sum(1 for g in golden if not g["answerable"]) >= 3  # out-of-corpus present
     for g in answerable:
