@@ -2,6 +2,33 @@
 # Versions: SemVer 0.y.z until the first stable release; VERSION file is the
 # single source of truth (synced to backend/pyproject.toml + frontend/package.json).
 
+## [0.2.2-alpha] — 2026-11-27 (SRS v0.2.2: M6.1–M6.5)
+
+### Added
+- M6.1: validated LLM settings (empty-env startup error names LLM_PROVIDER),
+  typed LLM errors → 502/503/504 Persian problem-details, one httpx client per
+  process, retry/backoff + structured-output ladder, /health llm field +
+  /api/v1/health/llm + UI status dot, make llm-models / make llm-smoke
+- M6.2: fixed §3 answer graph on /qa/chat (FR-GRAPH-01..07), question.trace +
+  escalation.reason (migration 0006), conversation_id thread keys with a
+  process-wide PostgresSaver, llm_error propagation (D3/D5)
+- M6.3: JWT auth — app_user/revoked_token (migration 0007), argon2id,
+  login/refresh(rotation)/logout, jti denylist, pilot JWT-secret refusal,
+  login rate limit, token-only identity on /api/v1 (D6), identity ports
+  (local + ERP/Saman stubs), HR user admin + audited changes, memory-token
+  frontend with httpOnly refresh cookie
+- M6.4: five grounding layers (scope classifier, retrieval gate, claims schema,
+  quote-exact grounding judge, numbers check), text guardrails (PII redaction,
+  injection/other-person refusal, output checks), KB provenance
+  (source_sha256/409, token_count, embed_model, kb_access — migration 0008),
+  60-item Persian golden set + /api/v1/qa/golden + HR UI button,
+  eval/eval_f1_alpha.py with hallucination/false-refusal gates
+- M6.5: release notes with the measured golden-set report (real model)
+
+### Fixed
+- chat 500-class failures: LLM outages now map to typed 502/503/504 problems;
+  kb_access seed determinism on fresh databases (CREATE TABLE IF NOT EXISTS)
+
 ## [0.1.1-alpha] — 2026-11-21 (GATE 2 alpha)
 
 ### Added
