@@ -5,24 +5,125 @@
 
 
 export interface paths {
+  "/api/v1/alerts": {
+    /** List Alerts */
+    get: operations["list_alerts_api_v1_alerts_get"];
+  };
+  "/api/v1/alerts/minutes": {
+    /**
+     * Upload Minutes
+     * @description HR uploads a minutes docx (FR-12) → parsed contribution events persisted.
+     */
+    post: operations["upload_minutes_api_v1_alerts_minutes_post"];
+  };
+  "/api/v1/alerts/recompute": {
+    /**
+     * Recompute
+     * @description HR/dev operation (§8 /signals/recompute) — RBAC: hr.
+     */
+    post: operations["recompute_api_v1_alerts_recompute_post"];
+  };
+  "/api/v1/alerts/{alert_id}": {
+    /** Get Alert */
+    get: operations["get_alert_api_v1_alerts__alert_id__get"];
+  };
+  "/api/v1/alerts/{alert_id}/approve": {
+    /**
+     * Approve
+     * @description HR approves a tier-C alert → visible to the manager (FR-10/AT-F2-06).
+     */
+    post: operations["approve_api_v1_alerts__alert_id__approve_post"];
+  };
+  "/api/v1/alerts/{alert_id}/feedback": {
+    /**
+     * Feedback
+     * @description Manager (own team) and HR give feedback (FR-11/AT-F2-07). Employee: 403.
+     * CEO feedback is TBD (QUESTIONS.md Q7) → 403 until decided.
+     */
+    post: operations["feedback_api_v1_alerts__alert_id__feedback_post"];
+  };
+  "/api/v1/auth/demo-login": {
+    /** Demo Login Route */
+    post: operations["demo_login_route_api_v1_auth_demo_login_post"];
+  };
+  "/api/v1/health/llm": {
+    /**
+     * Health Llm
+     * @description LLM status detail (FR-LIVE-02, UI status dot FR-LIVE-06).
+     *
+     * `probe=1` forces a fresh synchronous probe (AT-LIVE-01, make test-live).
+     * In `pilot` only HR sees the full detail (model id, latency, error);
+     * everyone else gets just the ok/degraded/down field. Other envs are open.
+     */
+    get: operations["health_llm_api_v1_health_llm_get"];
+  };
+  "/api/v1/me/data-categories": {
+    /**
+     * Data Categories
+     * @description Categories used about the CALLER — never alert content (AT-NOTICE-02).
+     */
+    get: operations["data_categories_api_v1_me_data_categories_get"];
+  };
+  "/api/v1/me/notice": {
+    /** Get Notice */
+    get: operations["get_notice_api_v1_me_notice_get"];
+  };
+  "/api/v1/me/notice/ack": {
+    /** Ack Notice */
+    post: operations["ack_notice_api_v1_me_notice_ack_post"];
+  };
   "/api/v1/meta": {
     /** Meta */
     get: operations["meta_api_v1_meta_get"];
   };
   "/api/v1/qa/chat": {
-    /** Chat */
+    /**
+     * Chat
+     * @description F1 over the fixed §3 answer graph (FR-GRAPH-01). LLM* errors are
+     * re-raised by run_answer_graph and mapped to problem responses here (D3/D5).
+     */
     post: operations["chat_api_v1_qa_chat_post"];
+  };
+  "/api/v1/qa/documents": {
+    /**
+     * Upload Document
+     * @description HR uploads a policy or ministry docx version (FR-03): parse -> ingest -> supersede.
+     *
+     * `category` selects the knowledge-base bucket the citation will name:
+     * company_policy (default) or labor_ministry (قوانین وزارت کار).
+     */
+    post: operations["upload_document_api_v1_qa_documents_post"];
+  };
+  "/api/v1/qa/questions/unanswered": {
+    /**
+     * Unanswered Questions
+     * @description HR-only list of unanswered questions with escalation summaries (FR-04).
+     */
+    get: operations["unanswered_questions_api_v1_qa_questions_unanswered_get"];
+  };
+  "/dev/audit": {
+    /**
+     * Dev Audit
+     * @description Console audit viewer (§6.2 screen 8).
+     */
+    get: operations["dev_audit_dev_audit_get"];
   };
   "/dev/clock/advance": {
     /** Dev Clock Advance */
     post: operations["dev_clock_advance_dev_clock_advance_post"];
   };
   "/dev/eval/run": {
-    /** Dev Eval Run */
+    /**
+     * Dev Eval Run
+     * @description Eval runner (§6.2 screen 6): golden-set retrieval metrics (phase v2).
+     */
     post: operations["dev_eval_run_dev_eval_run_post"];
   };
   "/dev/impersonate": {
-    /** Dev Impersonate */
+    /**
+     * Dev Impersonate
+     * @description Console role switcher (§6.2 screen 7): demo JWT for a role, no password.
+     */
     post: operations["dev_impersonate_dev_impersonate_post"];
   };
   "/dev/llm-payloads": {
@@ -39,7 +140,11 @@ export interface paths {
     post: operations["dev_reset_dev_reset_post"];
   };
   "/dev/retrieval-trace/{q_id}": {
-    /** Dev Retrieval Trace */
+    /**
+     * Dev Retrieval Trace
+     * @description F1 inspector (§6.2 screen 3): q_id carries the question TEXT (dev tool) —
+     * returns retrieved chunks, verifier verdict, and the generated answer.
+     */
     get: operations["dev_retrieval_trace_dev_retrieval_trace__q_id__get"];
   };
   "/dev/seed": {
@@ -70,19 +175,40 @@ export interface components {
       /** Text Fa */
       text_fa: string;
     };
+    /** Body_upload_document_api_v1_qa_documents_post */
+    Body_upload_document_api_v1_qa_documents_post: {
+      /** File */
+      file: string;
+    };
+    /** Body_upload_minutes_api_v1_alerts_minutes_post */
+    Body_upload_minutes_api_v1_alerts_minutes_post: {
+      /** File */
+      file: string;
+    };
     /** ChatRequest */
     ChatRequest: {
       /** Asker Pid */
       asker_pid?: string | null;
+      /** Conversation Id */
+      conversation_id?: string | null;
       /** Question */
       question: string;
     };
     /** ChatResponse */
     ChatResponse: {
       answer: components["schemas"]["Answer"];
+      /** Conversation Id */
+      conversation_id?: string | null;
+      /** Q Id */
+      q_id?: string | null;
     };
     /** Citation */
     Citation: {
+      /**
+       * Category
+       * @default company_policy
+       */
+      category?: string;
       /** Chunk Id */
       chunk_id: string;
       /** Clause No */
@@ -99,10 +225,35 @@ export interface components {
       /** Version */
       version: string;
     };
+    /** FeedbackRequest */
+    FeedbackRequest: {
+      /**
+       * Label
+       * @enum {string}
+       */
+      label: "useful" | "not_relevant";
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /** LoginRequest */
+    LoginRequest: {
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: "employee" | "manager" | "hr" | "ceo";
+    };
+    /** RecomputeResponse */
+    RecomputeResponse: {
+      /** Alerts */
+      alerts: {
+          [key: string]: unknown;
+        }[];
+      /** Created Alerts */
+      created_alerts: number;
     };
     /** ValidationError */
     ValidationError: {
@@ -131,6 +282,313 @@ export type external = Record<string, never>;
 
 export interface operations {
 
+  /** List Alerts */
+  list_alerts_api_v1_alerts_get: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Upload Minutes
+   * @description HR uploads a minutes docx (FR-12) → parsed contribution events persisted.
+   */
+  upload_minutes_api_v1_alerts_minutes_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_minutes_api_v1_alerts_minutes_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Recompute
+   * @description HR/dev operation (§8 /signals/recompute) — RBAC: hr.
+   */
+  recompute_api_v1_alerts_recompute_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["RecomputeResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Get Alert */
+  get_alert_api_v1_alerts__alert_id__get: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+      path: {
+        alert_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Approve
+   * @description HR approves a tier-C alert → visible to the manager (FR-10/AT-F2-06).
+   */
+  approve_api_v1_alerts__alert_id__approve_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+      path: {
+        alert_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Feedback
+   * @description Manager (own team) and HR give feedback (FR-11/AT-F2-07). Employee: 403.
+   * CEO feedback is TBD (QUESTIONS.md Q7) → 403 until decided.
+   */
+  feedback_api_v1_alerts__alert_id__feedback_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+      path: {
+        alert_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FeedbackRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Demo Login Route */
+  demo_login_route_api_v1_auth_demo_login_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LoginRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Health Llm
+   * @description LLM status detail (FR-LIVE-02, UI status dot FR-LIVE-06).
+   *
+   * `probe=1` forces a fresh synchronous probe (AT-LIVE-01, make test-live).
+   * In `pilot` only HR sees the full detail (model id, latency, error);
+   * everyone else gets just the ok/degraded/down field. Other envs are open.
+   */
+  health_llm_api_v1_health_llm_get: {
+    parameters: {
+      query?: {
+        probe?: number;
+      };
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Data Categories
+   * @description Categories used about the CALLER — never alert content (AT-NOTICE-02).
+   */
+  data_categories_api_v1_me_data_categories_get: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Get Notice */
+  get_notice_api_v1_me_notice_get: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Ack Notice */
+  ack_notice_api_v1_me_notice_ack_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /** Meta */
   meta_api_v1_meta_get: {
     responses: {
@@ -144,7 +602,11 @@ export interface operations {
       };
     };
   };
-  /** Chat */
+  /**
+   * Chat
+   * @description F1 over the fixed §3 answer graph (FR-GRAPH-01). LLM* errors are
+   * re-raised by run_answer_graph and mapped to problem responses here (D3/D5).
+   */
   chat_api_v1_qa_chat_post: {
     requestBody: {
       content: {
@@ -156,6 +618,98 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["ChatResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Upload Document
+   * @description HR uploads a policy or ministry docx version (FR-03): parse -> ingest -> supersede.
+   *
+   * `category` selects the knowledge-base bucket the citation will name:
+   * company_policy (default) or labor_ministry (قوانین وزارت کار).
+   */
+  upload_document_api_v1_qa_documents_post: {
+    parameters: {
+      query?: {
+        category?: string;
+      };
+      header?: {
+        authorization?: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_document_api_v1_qa_documents_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Unanswered Questions
+   * @description HR-only list of unanswered questions with escalation summaries (FR-04).
+   */
+  unanswered_questions_api_v1_qa_questions_unanswered_get: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Dev Audit
+   * @description Console audit viewer (§6.2 screen 8).
+   */
+  dev_audit_dev_audit_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
         };
       };
       /** @description Validation Error */
@@ -191,7 +745,10 @@ export interface operations {
       };
     };
   };
-  /** Dev Eval Run */
+  /**
+   * Dev Eval Run
+   * @description Eval runner (§6.2 screen 6): golden-set retrieval metrics (phase v2).
+   */
   dev_eval_run_dev_eval_run_post: {
     responses: {
       /** @description Successful Response */
@@ -204,11 +761,14 @@ export interface operations {
       };
     };
   };
-  /** Dev Impersonate */
+  /**
+   * Dev Impersonate
+   * @description Console role switcher (§6.2 screen 7): demo JWT for a role, no password.
+   */
   dev_impersonate_dev_impersonate_post: {
     parameters: {
       query: {
-        pid: string;
+        role: string;
       };
     };
     responses: {
@@ -259,7 +819,11 @@ export interface operations {
       };
     };
   };
-  /** Dev Retrieval Trace */
+  /**
+   * Dev Retrieval Trace
+   * @description F1 inspector (§6.2 screen 3): q_id carries the question TEXT (dev tool) —
+   * returns retrieved chunks, verifier verdict, and the generated answer.
+   */
   dev_retrieval_trace_dev_retrieval_trace__q_id__get: {
     parameters: {
       path: {

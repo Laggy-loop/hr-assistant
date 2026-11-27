@@ -83,6 +83,17 @@
             ],
             "title": "Asker Pid"
           },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
           "question": {
             "maxLength": 2000,
             "minLength": 1,
@@ -100,6 +111,28 @@
         "properties": {
           "answer": {
             "$ref": "#/components/schemas/Answer"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "q_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q Id"
           }
         },
         "required": [
@@ -850,6 +883,7 @@
     },
     "/api/v1/qa/chat": {
       "post": {
+        "description": "F1 over the fixed §3 answer graph (FR-GRAPH-01). LLM* errors are\nre-raised by run_answer_graph and mapped to problem responses here (D3/D5).",
         "operationId": "chat_api_v1_qa_chat_post",
         "requestBody": {
           "content": {

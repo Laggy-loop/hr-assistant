@@ -114,6 +114,10 @@ class Question(Base):
     text: Mapped[str] = mapped_column(Text)
     answer_status: Mapped[str] = mapped_column(String(16), default="answered")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # SRS v0.2.2 FR-GRAPH-04/06: per-conversation thread id + node trace for the
+    # Test Console (list of {node, ms, outcome}).
+    conversation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    trace: Mapped[list | None] = mapped_column(JSONB, nullable=True)
 
 
 class Answer(Base):
@@ -135,6 +139,8 @@ class Escalation(Base):
     q_id: Mapped[str] = mapped_column(ForeignKey("question.q_id"), primary_key=True)
     summary: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), default="open")
+    # SRS v0.2.2 §6.3: out_of_scope | weak_retrieval | ungrounded | llm_error
+    reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
