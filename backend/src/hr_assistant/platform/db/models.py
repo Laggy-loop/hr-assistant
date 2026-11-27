@@ -23,7 +23,7 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 BGE_M3_DENSE_DIM = 1024
@@ -80,6 +80,9 @@ class Document(Base):
     # citations state WHERE a rule comes from.
     category: Mapped[str] = mapped_column(String(32), default="company_policy")
     effective_date: Mapped[date] = mapped_column(Date)
+    # SRS v0.2.2 FR-KB-02: same content twice -> 409; provenance
+    source_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    uploaded_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="active")
 
 
@@ -103,6 +106,10 @@ class Chunk(Base):
         nullable=True,
     )
     embedding: Mapped[list[float]] = mapped_column(Vector(BGE_M3_DENSE_DIM), nullable=True)
+    # SRS v0.2.2 §4.2/§4.3: token count + the embedding model that made the
+    # vector — mixed-model retrieval is refused with a clear error.
+    token_count: Mapped[int | None] = mapped_column(nullable=True)
+    embed_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
 
 class Question(Base):
@@ -118,6 +125,11 @@ class Question(Base):
     # Test Console (list of {node, ms, outcome}).
     conversation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     trace: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # SRS v0.2.2 §4.2/§7.3: grounding detail + which model/prompt produced it
+    grounding: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    llm_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    llm_latency_ms: Mapped[int | None] = mapped_column(nullable=True)
+    prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class Answer(Base):
@@ -255,3 +267,31 @@ class RevokedToken(Base):
     jti: Mapped[str] = mapped_column(String(64), primary_key=True)
     revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class GoldenItem(Base):
+    """Ground-truth set for eval + HR-added items (SRS v0.2.2 §4.2 FR-GT-01).
+
+    kind: in_scope | out_of_scope | adversarial | personal (FR-GT-02)."""
+
+    __tablename__ = "golden_item"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    question_fa: Mapped[str] = mapped_column(Text)
+    expected_status: Mapped[str] = mapped_column(String(16))  # answered | unknown
+    gold_chunk_ids: Mapped[list] = mapped_column(ARRAY(Text), default=list)
+    gold_answer_fa: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str] = mapped_column(String(32), default="company_policy")
+    kind: Mapped[str] = mapped_column(String(16))
+    created_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class KbAccess(Base):
+    """Which roles may retrieve which knowledge-base category (SRS §4.2).
+    Default: every role reads both categories; retrieval SQL joins this."""
+
+    __tablename__ = "kb_access"
+
+    category: Mapped[str] = mapped_column(String(32), primary_key=True)
+    role: Mapped[str] = mapped_column(String(16), primary_key=True)

@@ -36,27 +36,17 @@ from hr_assistant.features.qa.adapters.retrieve import retrieve
 from hr_assistant.features.qa.domain.entities import RetrievedChunk
 from hr_assistant.features.qa.domain.verification import VerificationError, verify_citations
 from hr_assistant.features.qa.ports import PersonalBalance
+
+# Prompts live in prompts.py (SRS §7.3); re-exported for backward compat.
+from hr_assistant.features.qa.prompts import (  # noqa: E402
+    ANSWER_SCHEMA,
+    JUDGE_SCHEMA,
+    SCOPE_SCHEMA,
+    SYSTEM_PROMPT_EN,
+)
 from hr_assistant.features.qa.schemas import Answer, Citation
 from hr_assistant.platform.llm.adapter import LLMAdapter
 from hr_assistant.platform.llm.types import ChatMessage
-
-SYSTEM_PROMPT_EN = (
-    "You are an HR policy assistant. Answer ONLY from the numbered context "
-    "chunks provided by the user. Answer in Persian (Farsi). For every claim "
-    "you make, cite the chunk id(s) that support it in cited_chunk_ids. If no "
-    "chunk supports an answer, set status to 'unknown' and write exactly: "
-    "«نمی‌دانم». Never invent chunk ids, never use outside knowledge."
-)
-
-ANSWER_SCHEMA: dict = {
-    "type": "object",
-    "properties": {
-        "status": {"type": "string", "enum": ["answered", "unknown"]},
-        "text_fa": {"type": "string"},
-        "cited_chunk_ids": {"type": "array", "items": {"type": "string"}},
-    },
-    "required": ["status", "text_fa", "cited_chunk_ids"],
-}
 
 
 class _NullSource:
@@ -92,16 +82,118 @@ def build_context_block(chunks: list[RetrievedChunk]) -> str:
 
 
 def generate_from_llm(query: str, chunks: list[RetrievedChunk], adapter: LLMAdapter) -> dict:
-    """Call the LLM with the answer schema. Returns the parsed structured dict."""
+    """Call the LLM with the claims schema (SRS §6.2.3). Returns the parsed dict.
+
+    The output is normalized so downstream steps can consume both shapes:
+    new `claims: [{text_fa, chunk_ids[]}]` and the legacy `cited_chunk_ids`."""
+    from hr_assistant.features.qa.prompts import user_block
+
     messages: list[ChatMessage] = [
         {"role": "system", "content": SYSTEM_PROMPT_EN},
-        {
-            "role": "user",
-            "content": f"Question: {query}\n\nContext chunks:\n{build_context_block(chunks)}",
-        },
+        {"role": "user", "content": user_block(query, build_context_block(chunks))},
     ]
     raw = adapter.chat(messages, schema=ANSWER_SCHEMA)
-    return json.loads(raw)
+    out = json.loads(raw)
+    return normalize_claims(out)
+
+
+def normalize_claims(llm_out: dict) -> dict:
+    """Accept both output shapes; derive cited_chunk_ids = union(claims.chunk_ids)."""
+    claims = llm_out.get("claims")
+    if not claims:
+        legacy = llm_out.get("cited_chunk_ids", [])
+        claims = (
+            [{"text_fa": llm_out.get("text_fa", ""), "chunk_ids": list(legacy)}] if legacy else []
+        )
+        llm_out = {**llm_out, "claims": claims}
+    union: list[str] = []
+    for c in claims:
+        for cid in c.get("chunk_ids", []):
+            if cid not in union:
+                union.append(cid)
+    return {**llm_out, "cited_chunk_ids": union}
+
+
+def classify_scope(query: str, adapter: LLMAdapter) -> dict:
+    """SRS §6.2.1 layer 1: one cheap call, {in_scope, reason}.
+
+    Any failure fails OPEN (in_scope=True): the classifier can pass, never
+    fail an answer — the retrieval gate and grounding judge are the hard layers.
+    """
+    from hr_assistant.features.qa.prompts import SCOPE_SYSTEM_EN, scope_user_block
+
+    topics = (load_app_config().get("scope", {}) or {}).get("topics_fa", [])
+    messages: list[ChatMessage] = [
+        {"role": "system", "content": SCOPE_SYSTEM_EN},
+        {"role": "user", "content": scope_user_block(query, topics)},
+    ]
+    try:
+        raw = adapter.chat(messages, schema=SCOPE_SCHEMA)
+        data = json.loads(raw)
+        return {
+            "in_scope": bool(data.get("in_scope", True)),
+            "reason": str(data.get("reason", "")),
+        }
+    except Exception:  # noqa: BLE001 - fail open
+        return {"in_scope": True, "reason": "classifier-unavailable"}
+
+
+def judge_grounding(
+    claims: list[dict], chunks: list[RetrievedChunk], adapter: LLMAdapter
+) -> list[dict]:
+    """SRS §6.2.4 layer 4: LLM judge per claim + EXACT-substring quote check.
+
+    Returns judgments [{claim_index, supported, quote_fa, quote_ok}]. Judge
+    failures fail OPEN (supported=True) — only the code checks (quote substring,
+    numbers) can fail an answer, never the judge itself.
+    """
+    from hr_assistant.features.qa.prompts import JUDGE_SYSTEM_EN, judge_user_block
+
+    by_id = {c.chunk_id: c for c in chunks}
+    empty: list[dict] = [
+        {"claim_index": i, "supported": True, "quote_fa": "", "quote_ok": True}
+        for i, _ in enumerate(claims)
+    ]
+    try:
+        messages: list[ChatMessage] = [
+            {"role": "system", "content": JUDGE_SYSTEM_EN},
+            {"role": "user", "content": judge_user_block(claims, build_context_block(chunks))},
+        ]
+        raw = adapter.chat(messages, schema=JUDGE_SCHEMA)
+        data = json.loads(raw)
+        judgments = data.get("judgments")
+        if not isinstance(judgments, list):
+            return empty
+    except Exception:  # noqa: BLE001
+        return empty
+
+    out: list[dict] = []
+    for i, _claim in enumerate(claims):
+        j = next((x for x in judgments if x.get("claim_index") == i), None)
+        if j is None:
+            # no judgment for this claim -> fail OPEN (the judge can pass,
+            # never fail an answer; only the code checks can fail one)
+            out.append({"claim_index": i, "supported": True, "quote_fa": "", "quote_ok": True})
+            continue
+        quote = str(j.get("quote_fa", ""))
+        supported = bool(j.get("supported", True))
+        # code-level arbiter: the quote must be an EXACT substring of a cited
+        # chunk (normalized) — the judge can pass, never force a fail on its own
+        cited_ids = claims[i].get("chunk_ids", [])
+        quote_ok = any(
+            quote and normalize_fa(quote) in normalize_fa(by_id[cid].text)
+            for cid in cited_ids
+            if cid in by_id
+        )
+        out.append(
+            {
+                "claim_index": i,
+                "supported": supported,
+                "quote_fa": quote[:200],
+                "quote_ok": quote_ok,
+            }
+        )
+    return out
 
 
 def _citation(chunk: RetrievedChunk) -> Citation:

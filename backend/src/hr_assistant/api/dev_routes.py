@@ -7,18 +7,24 @@ Test Console; product code MUST NOT import this module.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException
 from sqlalchemy.orm import Session
+
+from hr_assistant.platform.db.session import get_engine
 
 router = APIRouter(prefix="/dev", tags=["dev"])
 
 
 @router.post("/seed")
 def dev_seed() -> dict:
+    from hr_assistant.features.qa.adapters.golden_repo import seed_golden_items
     from hr_assistant.platform.db.seed import seed
 
     n = seed()
-    return {"seeded_people": n}
+    golden = seed_golden_items(get_engine(), Path(__file__).parents[3] / "eval" / "golden_f1.jsonl")
+    return {"seeded_people": n, "golden_items": golden}
 
 
 @router.post("/reset")

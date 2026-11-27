@@ -1,5 +1,5 @@
-"""Answer graph (SRS v0.2.2 §3, FR-GRAPH-01..07): the fixed graph on the API
-path — no free agent loop.
+"""Answer graph (SRS v0.2.2 §3 + §6 + §7, FR-GRAPH-01..07): the fixed graph on
+the API path — no free agent loop.
 
     START → guard_input → route ─┬─ personal → respond
                                  ├─ out_of_scope → unknown_escalate
@@ -9,16 +9,18 @@ path — no free agent loop.
     grounding_check ─┬─ pass → guard_output → respond
                      └─ fail → unknown_escalate
 
-Fixes D3/D5 (FR-GRAPH-05): LLM* errors are NOT swallowed — the graph ends in
-an llm_error state (question persisted with reason `llm_error`) and
-`run_answer_graph` re-raises the typed AppError so the API returns the mapped
-problem response. Only grounding failures become «نمی‌دانم».
+Defense layers (§6.2): 1 scope classifier (fail-open) → 2 retrieval gate
+(dense score + lexical overlap) → 3 grounded generation (claims schema) →
+4 grounding judge (exact-quote arbiter) → 5 numbers/dates check. §7 text
+guardrails run in guard_input / guard_output (pure functions + config).
 
-Nodes delegate to the SAME step functions the plain-function pipeline uses
-(single source of truth; FR-GRAPH-01 keeps `answer_question` as the step
-library). Every node appends {node, ms, outcome} to state["trace"], which is
-persisted to question.trace (migration 0006) for the Test Console.
-Dependencies are injected closures — no globals, no hidden config.
+FR-GRAPH-05 (D3/D5): LLM* errors are NOT swallowed — the graph ends in an
+llm_error state (question persisted with reason `llm_error`) and
+`run_answer_graph` re-raises the typed AppError. Only grounding/guard
+failures become «نمی‌دانم».
+
+Every node appends {node, ms, outcome} to state["trace"] (→ question.trace,
+FR-GRAPH-06). Dependencies are injected closures — no globals.
 """
 
 from __future__ import annotations
@@ -39,35 +41,49 @@ from hr_assistant.features.qa.adapters.question_repo import (
     persist_unknown,
 )
 from hr_assistant.features.qa.adapters.retrieve import retrieve
+from hr_assistant.features.qa.prompts import PROMPT_VERSION
 from hr_assistant.features.qa.schemas import Citation
-from hr_assistant.features.qa.service import generate_from_llm, personal_answer_text
+from hr_assistant.features.qa.service import (
+    classify_scope,
+    generate_from_llm,
+    judge_grounding,
+    personal_answer_text,
+)
 
 
 class AnswerGraphState(TypedDict, total=False):
     raw_question: str  # original user text (persisted as-is)
-    question: str  # normalized by guard_input
+    question: str  # normalized + guardrails-applied by guard_input
     asker_pid: str
+    asker_role: str  # kb_access category filter (SRS §4.2)
     conversation_id: str
     route: str  # personal | policy | out_of_scope
+    refuse_reason: str  # injection | other_person | length (FR-GR-*)
     gate: str  # ok | weak
-    grounding: str  # pass | fail
+    grounding: dict  # judgments + numbers verdict (§6.2.4/5)
+    llm_meta: dict  # {model, latency_ms, prompt_version} (§7.3)
+    final_text: str  # sanitized answer text (guard_output)
     chunks: list  # RetrievedChunk objects (checkpoint serializer pickles them)
     llm_out: dict
     verified_chunks: list
     answer: dict[str, Any]
-    q_id: str  # set by respond (persisted question id, FR-GRAPH-06)
+    q_id: str  # set by respond (persisted question id)
+    reason: str  # escalation reason code (section 6.3), surfaced in response meta
     error: dict  # serialized AppError {code, title, status, detail} (FR-GRAPH-05)
     trace: list  # [{node, ms, outcome}] -> question.trace (FR-GRAPH-06)
 
 
-# --- escalation reason codes (SRS §6.3) -----------------------------------------
+# --- escalation reason codes (SRS §6.3 + FR-GR-03) ------------------------------
 
 REASON_OUT_OF_SCOPE = "out_of_scope"
 REASON_WEAK_RETRIEVAL = "weak_retrieval"
 REASON_UNGROUNDED = "ungrounded"
 REASON_LLM_ERROR = "llm_error"
+REASON_INJECTION = "injection"
+REASON_OTHER_PERSON = "other_person"
+REASON_LENGTH = "length"
 
-_LLM_ERROR_CLASSES: dict[str, type[AppError]] = {}  # filled lazily (platform import)
+_GUARD_REFUSALS = (REASON_INJECTION, REASON_OTHER_PERSON, REASON_LENGTH)
 
 
 def _llm_error_class(code: str) -> type[AppError]:
@@ -80,17 +96,15 @@ def _llm_error_class(code: str) -> type[AppError]:
         LLMUnavailable,
     )
 
-    global _LLM_ERROR_CLASSES
-    if not _LLM_ERROR_CLASSES:
-        _LLM_ERROR_CLASSES = {
-            LLMAuthError.code: LLMAuthError,
-            LLMModelNotFound.code: LLMModelNotFound,
-            LLMRateLimited.code: LLMRateLimited,
-            LLMTimeout.code: LLMTimeout,
-            LLMUnavailable.code: LLMUnavailable,
-            LLMBadOutput.code: LLMBadOutput,
-        }
-    return _LLM_ERROR_CLASSES.get(code, LLMUnavailable)
+    classes = {
+        LLMAuthError.code: LLMAuthError,
+        LLMModelNotFound.code: LLMModelNotFound,
+        LLMRateLimited.code: LLMRateLimited,
+        LLMTimeout.code: LLMTimeout,
+        LLMUnavailable.code: LLMUnavailable,
+        LLMBadOutput.code: LLMBadOutput,
+    }
+    return classes.get(code, LLMUnavailable)
 
 
 def _traced(name: str, fn: Callable[[AnswerGraphState], dict[str, Any]]) -> Callable:
@@ -136,6 +150,10 @@ def build_answer_graph(
             reason=reason,
             trace=state.get("trace", []),
             conversation_id=state.get("conversation_id"),
+            grounding=state.get("grounding"),
+            llm_model=(state.get("llm_meta") or {}).get("model"),
+            llm_latency_ms=(state.get("llm_meta") or {}).get("latency_ms"),
+            prompt_version=(state.get("llm_meta") or {}).get("prompt_version"),
         )
         return {
             "answer": {
@@ -150,16 +168,22 @@ def build_answer_graph(
     # --- nodes ------------------------------------------------------------------
 
     def guard_input(state: AnswerGraphState) -> dict[str, Any]:
+        """§7.1 (FR-GR-01..05): length, PII redaction, injection, other-person."""
         from hr_assistant.core.persian_text import normalize_fa
+        from hr_assistant.features.qa.domain.guardrails import check_input
 
-        # run_answer_graph sends raw_question; direct graph.invoke (tests,
-        # eval) may pass the legacy "question" key — accept both.
         raw = state.get("raw_question") or state.get("question", "")
         normalized = normalize_fa(raw)
-        updates: dict[str, Any] = {"raw_question": raw, "question": normalized}
-        if not normalized.strip():
-            updates["_outcome"] = "empty"
+        updates: dict[str, Any] = {"raw_question": raw}
+        guard = check_input(normalized)
+        if not guard.ok:
+            reason = guard.refusal or REASON_LENGTH
+            updates["_outcome"] = reason
             updates["route"] = "out_of_scope"
+            updates["refuse_reason"] = reason
+            return updates
+        # FR-GR-02: redacted text is ALL the LLM/persistence ever sees
+        updates["question"] = guard.redacted_text
         return updates
 
     def route(state: AnswerGraphState) -> dict[str, Any]:
@@ -168,27 +192,50 @@ def build_answer_graph(
             load_app_config,
         )
 
-        if state.get("route") == "out_of_scope":
-            return {"_outcome": "out_of_scope"}
+        if state.get("refuse_reason"):
+            return {"_outcome": state["refuse_reason"]}
+        # §6.2.1 layer 1: scope classifier (fails open)
+        verdict = classify_scope(state["question"], adapter)
+        if not verdict["in_scope"]:
+            return {
+                "route": "out_of_scope",
+                "_outcome": f"out_of_scope:{verdict['reason'][:40]}",
+            }
         target = (
             "personal" if is_personal_intent(state["question"], load_app_config()) else "policy"
         )
         return {"route": target, "_outcome": target}
 
     def retrieve_node(state: AnswerGraphState) -> dict[str, Any]:
-        chunks = retrieve(state["question"], engine, embedder, top_k=top_k)
+        chunks = retrieve(
+            state["question"], engine, embedder, top_k=top_k, role=state.get("asker_role")
+        )
         return {"chunks": list(chunks), "_outcome": f"{len(chunks)}-chunks"}
 
     def gate_retrieval(state: AnswerGraphState) -> dict[str, Any]:
-        # M6.2 gate: at least one retrieved chunk. The §6.2.2 dense-score +
-        # dense∩lexical gate arrives with the M6.4 retrieval gate.
-        gate = "ok" if state.get("chunks") else "weak"
+        """§6.2.2 layer 2: top-1 dense cosine ≥ threshold AND lexical overlap."""
+        from hr_assistant.features.qa.adapters.retrieve import load_retrieval_config
+
+        gate_cfg = load_retrieval_config().get("gate", {}) or {}
+        chunks = state.get("chunks", [])
+        gate = "ok"
+        if gate_cfg.get("enabled", True):
+            if not chunks:
+                gate = "weak"
+            else:
+                min_dense = float(gate_cfg.get("min_dense_score", 0.80))
+                top1 = max((c.dense_sim or 0.0) for c in chunks)
+                if top1 < min_dense:
+                    gate = "weak"
+                elif gate_cfg.get("require_lexical_overlap", True) and not any(
+                    c.lex_rank is not None for c in chunks
+                ):
+                    gate = "weak"
         return {"gate": gate, "_outcome": gate}
 
     def generate_node(state: AnswerGraphState) -> dict[str, Any]:
-        # FR-GRAPH-05 (D3/D5): LLM* errors are captured, NOT swallowed. The
-        # conditional edge sends the run to llm_error which persists the
-        # question and lets run_answer_graph re-raise the typed error.
+        # FR-GRAPH-05 (D3/D5): LLM* errors are captured, NOT swallowed.
+        started = time.perf_counter()
         try:
             llm_out = generate_from_llm(state["question"], state["chunks"], adapter)
         except AppError as exc:
@@ -211,7 +258,17 @@ def build_answer_graph(
                 },
                 "_outcome": "llm_bad_output",
             }
-        return {"llm_out": llm_out, "_outcome": str(llm_out.get("status", "unknown"))}
+        llm_meta = {
+            "model": getattr(getattr(adapter, "_provider", None), "model", None)
+            or getattr(adapter, "provider_name", "unknown"),
+            "latency_ms": int((time.perf_counter() - started) * 1000),
+            "prompt_version": PROMPT_VERSION,
+        }
+        return {
+            "llm_out": llm_out,
+            "llm_meta": llm_meta,
+            "_outcome": str(llm_out.get("status", "unknown")),
+        }
 
     def verify_node(state: AnswerGraphState) -> dict[str, Any]:
         from hr_assistant.features.qa.domain.verification import verify_citations
@@ -219,31 +276,62 @@ def build_answer_graph(
         llm_out = state.get("llm_out", {})
         try:
             verified = verify_citations(llm_out, state.get("chunks", []))
-        except Exception as exc:  # noqa: BLE001 - any verification failure = ungrounded
-            return {"verified_chunks": [], "_outcome": f"verify-error:{type(exc).__name__}"}
+        except Exception as exc:  # noqa: BLE001 - lexical pre-filter: can pass, never fail
+            return {"verified_chunks": [], "_outcome": f"verify-prefilter:{type(exc).__name__}"}
         return {"verified_chunks": list(verified), "_outcome": f"{len(verified)}-supported"}
 
     def grounding_check(state: AnswerGraphState) -> dict[str, Any]:
+        """§6.2.4 layer 4 (LLM judge + exact-quote) + §6.2.5 numbers check."""
+        from hr_assistant.features.qa.domain.verification import numbers_supported
+
         llm_out = state.get("llm_out", {})
         text_fa = str(llm_out.get("text_fa", ""))
-        # M6.2 grounding rule: model says answered AND at least one cited chunk
-        # verified. The §6.2.4 LLM judge (claims + exact-quote check) arrives
-        # in M6.4 and hardens this pre-filter.
-        passed = (
-            llm_out.get("status") == "answered"
-            and bool(text_fa.strip())
-            and bool(state.get("verified_chunks"))
+        claims = llm_out.get("claims", [])
+        judgments = judge_grounding(claims, state.get("chunks", []), adapter)
+
+        unsupported = [j for j in judgments if not (j["supported"] and j["quote_ok"])]
+        numbers_ok = numbers_supported(
+            text_fa, state.get("verified_chunks") or state.get("chunks", [])
         )
+        model_says_answered = llm_out.get("status") == "answered" and bool(text_fa.strip())
+        lexical_ok = bool(state.get("verified_chunks"))
+
+        passed = model_says_answered and lexical_ok and not unsupported and numbers_ok
         verdict = "pass" if passed else "fail"
-        return {"grounding": verdict, "_outcome": verdict}
+        return {
+            "grounding": {
+                "verdict": verdict,
+                "judgments": judgments,
+                "numbers_ok": numbers_ok,
+                "model_says_answered": model_says_answered,
+                "lexical_ok": lexical_ok,
+            },
+            "_outcome": verdict,
+        }
 
     def guard_output(state: AnswerGraphState) -> dict[str, Any]:
-        # M6.2: pass-through; §7 text guardrails (injection / PII / language)
-        # are wired here in M6.4.
-        return {"_outcome": "ok"}
+        """§7.2 (FR-GR-06..11) over the final answer text."""
+        from hr_assistant.features.qa.domain.guardrails import check_output
+
+        llm_out = state.get("llm_out", {})
+        result = check_output(str(llm_out.get("text_fa", "")))
+        if not result["ok"]:
+            return {"_outcome": f"guard-output:{result['reasons'][:2]}"}
+        return {
+            "final_text": result["sanitized_fa"],
+            "_outcome": ",".join(result["reasons"]) or "ok",
+        }
 
     def respond(state: AnswerGraphState) -> dict[str, Any]:
         raw = state.get("raw_question") or state.get("question", "")
+        meta_kwargs: dict[str, Any] = {
+            "trace": state.get("trace", []),
+            "conversation_id": state.get("conversation_id"),
+            "grounding": state.get("grounding"),
+            "llm_model": (state.get("llm_meta") or {}).get("model"),
+            "llm_latency_ms": (state.get("llm_meta") or {}).get("latency_ms"),
+            "prompt_version": (state.get("llm_meta") or {}).get("prompt_version"),
+        }
         if state.get("route") == "personal":
             text = personal_answer_text(engine, state["asker_pid"], state["question"])
             q_id = persist_answered(
@@ -253,8 +341,7 @@ def build_answer_graph(
                 text,
                 [],
                 _now(),
-                trace=state.get("trace", []),
-                conversation_id=state.get("conversation_id"),
+                **meta_kwargs,  # type: ignore[arg-type]
             )
             return {
                 "answer": {
@@ -266,8 +353,7 @@ def build_answer_graph(
                 "q_id": q_id,
                 "_outcome": "personal-answered",
             }
-        llm_out = state.get("llm_out", {})
-        text_fa = str(llm_out.get("text_fa", ""))
+        text_fa = state.get("final_text") or str(state.get("llm_out", {}).get("text_fa", ""))
         citations = [
             Citation(
                 chunk_id=c.chunk_id,
@@ -287,8 +373,7 @@ def build_answer_graph(
             text_fa,
             citations,
             _now(),
-            trace=state.get("trace", []),
-            conversation_id=state.get("conversation_id"),
+            **meta_kwargs,  # type: ignore[arg-type]
         )
         return {
             "answer": {
@@ -302,28 +387,31 @@ def build_answer_graph(
         }
 
     def unknown_escalate(state: AnswerGraphState) -> dict[str, Any]:
-        reason = (
-            REASON_OUT_OF_SCOPE
-            if state.get("route") == "out_of_scope"
-            else (REASON_WEAK_RETRIEVAL if state.get("gate") == "weak" else REASON_UNGROUNDED)
-        )
+        reason = state.get("refuse_reason")
+        if not reason:
+            reason = (
+                REASON_OUT_OF_SCOPE
+                if state.get("route") == "out_of_scope"
+                else (REASON_WEAK_RETRIEVAL if state.get("gate") == "weak" else REASON_UNGROUNDED)
+            )
         updates = _persist_unknown(state, reason)
+        updates["reason"] = reason
         updates["_outcome"] = reason
         return updates
 
     def llm_error(state: AnswerGraphState) -> dict[str, Any]:
         # FR-GRAPH-05: persist with reason llm_error; run_answer_graph raises.
         updates = _persist_unknown(state, REASON_LLM_ERROR)
+        updates["reason"] = REASON_LLM_ERROR
         updates["_outcome"] = REASON_LLM_ERROR
         return updates
 
     # --- edges (§3 fixed topology) ------------------------------------------------
 
     def _after_route(state: AnswerGraphState) -> str:
-        return {
-            "personal": "respond",
-            "out_of_scope": "unknown_escalate",
-        }.get(state.get("route", "policy"), "retrieve")
+        if state.get("refuse_reason") or state.get("route") == "out_of_scope":
+            return "unknown_escalate"
+        return "respond" if state.get("route") == "personal" else "retrieve"
 
     def _after_gate(state: AnswerGraphState) -> str:
         return "unknown_escalate" if state.get("gate") == "weak" else "generate"
@@ -332,7 +420,8 @@ def build_answer_graph(
         return "llm_error" if state.get("error") else "verify"
 
     def _after_grounding(state: AnswerGraphState) -> str:
-        return "guard_output" if state.get("grounding") == "pass" else "unknown_escalate"
+        verdict = (state.get("grounding") or {}).get("verdict")
+        return "guard_output" if verdict == "pass" else "unknown_escalate"
 
     builder = StateGraph(AnswerGraphState)
     builder.add_node("guard_input", _traced("guard_input", guard_input))
@@ -372,6 +461,7 @@ def run_answer_graph(
     conversation_id: str | None = None,
     thread_id: str | None = None,
     checkpointer: Any | None = None,
+    asker_role: str | None = None,
 ) -> dict[str, Any]:
     """Invoke the compiled §3 graph.
 
@@ -387,6 +477,7 @@ def run_answer_graph(
         {
             "raw_question": question,
             "asker_pid": asker_pid,
+            "asker_role": asker_role,
             "conversation_id": conversation_id,
             "trace": [],
         },
@@ -409,4 +500,6 @@ def run_answer_graph(
         "q_id": q_id,
         "conversation_id": conversation_id,
         "trace": trace,
+        "reason": result.get("reason"),
+        "llm": (result.get("llm_meta") or {}).get("model"),
     }

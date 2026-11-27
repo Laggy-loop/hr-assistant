@@ -20,6 +20,7 @@ class RetrievedChunk:  # mutable: fusion assigns ranks/score during fuse
     text: str
     dense_rank: int | None = None
     lex_rank: int | None = None
+    dense_sim: float | None = None  # cosine similarity (SRS §6.2.2 gate)
     rrf_score: float = 0.0
 
     def citation_dict(self) -> dict:

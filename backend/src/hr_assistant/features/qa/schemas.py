@@ -32,7 +32,17 @@ class ChatRequest(BaseModel):
     conversation_id: str | None = None  # FR-GRAPH-04: thread key; server creates if missing
 
 
+class ChatMeta(BaseModel):
+    """SRS §8: response meta — which model answered, why (if not answered),
+    and the trace id for the Test Console."""
+
+    llm: str | None = None
+    reason: str | None = None
+    trace_id: str | None = None
+
+
 class ChatResponse(BaseModel):
     answer: Answer
     q_id: str | None = None
     conversation_id: str | None = None
+    meta: ChatMeta | None = None

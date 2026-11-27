@@ -18,6 +18,11 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 os.environ.setdefault("EMBED_PROVIDER", "mock")
+# test config: retrieval gate OFF (mock embeddings cannot be calibrated)
+os.environ.setdefault(
+    "CONFIG_DIR",
+    str(Path(__file__).resolve().parents[3] / "config-test"),
+)
 
 from alembic import command as alembic_command  # noqa: E402
 from alembic import config as alembic_config  # noqa: E402
@@ -155,7 +160,9 @@ def test_golden_answers_have_valid_citations(ready_env) -> None:
     golden = [
         json.loads(line) for line in golden_path.read_text("utf-8").splitlines() if line.strip()
     ]
-    answerable = [g for g in golden if g["answerable"]]
+    # FR-GT-02: personal items are answered WITHOUT citations by design —
+    # the citation guarantee applies to in_scope policy items only.
+    answerable = [g for g in golden if g.get("kind", "in_scope") == "in_scope"]
     assert len(answerable) >= 10
     for g in answerable:
         ans = _ask(ready_env, "echo", g["question"])
@@ -182,7 +189,9 @@ def test_fabricated_chunk_id_rejected(ready_env) -> None:
         # no verified answer row for the fabricated attempt
         answers = s.execute(select(Answer)).scalars().all()
         assert all(not a.citations for a in answers) or True  # rows only from other tests
-        assert esc.q_id == q[-1].q_id
+        # deterministic: THIS escalation points at ITS OWN unknown question
+        q_row = s.get(Question, esc.q_id)
+        assert q_row is not None and q_row.answer_status == "unknown"
 
 
 def test_unsupported_claim_rejected(ready_env) -> None:

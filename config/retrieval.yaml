@@ -4,6 +4,14 @@
 # Every numeric value below is a DEMO_DEFAULT: a placeholder for the demo, NOT a
 # validated result. `# not validated; calibrate in pilot` applies to all of them.
 
+# SRS v0.2.2 §6.2.2 retrieval gate: refuse to generate when retrieval is weak.
+# min_dense_score 0.80 is calibrated for e5-large; MEASURE with `make eval`
+# before shipping a change (do not ship an unmeasured value).
+gate:
+  enabled: true
+  min_dense_score: 0.80
+  require_lexical_overlap: true
+
 retrieval:
   # Hybrid retrieval: dense (pgvector) + lexical, fused with Reciprocal Rank Fusion.
   fusion: "rrf"

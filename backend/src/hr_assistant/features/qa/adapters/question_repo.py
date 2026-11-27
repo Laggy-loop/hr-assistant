@@ -27,6 +27,10 @@ def persist_unknown(
     reason: str | None = None,
     trace: list | None = None,
     conversation_id: str | None = None,
+    grounding: dict | None = None,
+    llm_model: str | None = None,
+    llm_latency_ms: int | None = None,
+    prompt_version: str | None = None,
 ) -> str:
     """FR-04: question row (unknown) + escalation with a conversation summary.
 
@@ -50,6 +54,10 @@ def persist_unknown(
                 created_at=now,
                 conversation_id=conversation_id,
                 trace=trace,
+                grounding=grounding,
+                llm_model=llm_model,
+                llm_latency_ms=llm_latency_ms,
+                prompt_version=prompt_version,
             )
         )
         s.flush()  # explicit: default flush order is alphabetical (escalation < question)
@@ -67,6 +75,10 @@ def persist_answered(
     now: datetime,
     trace: list | None = None,
     conversation_id: str | None = None,
+    grounding: dict | None = None,
+    llm_model: str | None = None,
+    llm_latency_ms: int | None = None,
+    prompt_version: str | None = None,
 ) -> str:
     from hr_assistant.platform.db.models import Answer as AnswerRow
     from hr_assistant.platform.db.models import Question
@@ -82,6 +94,10 @@ def persist_answered(
                 created_at=now,
                 conversation_id=conversation_id,
                 trace=trace,
+                grounding=grounding,
+                llm_model=llm_model,
+                llm_latency_ms=llm_latency_ms,
+                prompt_version=prompt_version,
             )
         )
         s.flush()  # explicit: default flush order is alphabetical (answer < question)

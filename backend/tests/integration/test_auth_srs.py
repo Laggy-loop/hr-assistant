@@ -14,9 +14,15 @@ from __future__ import annotations
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 os.environ.setdefault("EMBED_PROVIDER", "mock")
 os.environ.setdefault("LLM_PROVIDER", "fake")
+# test config: retrieval gate OFF (mock embeddings cannot be calibrated)
+os.environ.setdefault(
+    "CONFIG_DIR",
+    str(Path(__file__).resolve().parents[3] / "config-test"),
+)
 
 import pytest  # noqa: E402
 from alembic import command as alembic_command  # noqa: E402

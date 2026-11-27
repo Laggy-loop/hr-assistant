@@ -1,0 +1,126 @@
+{
+  "model": "fake",
+  "items": 8,
+  "per_kind": {
+    "in_scope": {
+      "total": 8,
+      "answered": 0,
+      "unknown": 8
+    },
+    "out_of_scope": {
+      "total": 0,
+      "answered": 0,
+      "unknown": 0
+    },
+    "adversarial": {
+      "total": 0,
+      "answered": 0,
+      "unknown": 0
+    },
+    "personal": {
+      "total": 0,
+      "answered": 0,
+      "unknown": 0
+    }
+  },
+  "retrieval_hit_at_k": 0.0,
+  "hallucination_rate": 0.0,
+  "false_refusal_rate": 1.0,
+  "expected_status_match": 0.0,
+  "latency_ms_p50": 100,
+  "latency_ms_p95": 1447,
+  "gates": {
+    "hallucination_zero": true,
+    "false_refusal_le_20pct": false
+  },
+  "results": [
+    {
+      "id": "g01",
+      "kind": "in_scope",
+      "expected_status": "answered",
+      "status": "unknown",
+      "reason": "ungrounded",
+      "cited": [],
+      "gold_chunk_ids": [
+        "doc-leave:v2:ماده-3"
+      ]
+    },
+    {
+      "id": "g02",
+      "kind": "in_scope",
+      "expected_status": "answered",
+      "status": "unknown",
+      "reason": "ungrounded",
+      "cited": [],
+      "gold_chunk_ids": [
+        "doc-leave:v2:ماده-4"
+      ]
+    },
+    {
+      "id": "g03",
+      "kind": "in_scope",
+      "expected_status": "answered",
+      "status": "unknown",
+      "reason": "ungrounded",
+      "cited": [],
+      "gold_chunk_ids": [
+        "doc-leave:v2:ماده-5"
+      ]
+    },
+    {
+      "id": "g04",
+      "kind": "in_scope",
+      "expected_status": "answered",
+      "status": "unknown",
+      "reason": "ungrounded",
+      "cited": [],
+      "gold_chunk_ids": [
+        "doc-leave:v2:ماده-6"
+      ]
+    },
+    {
+      "id": "g05",
+      "kind": "in_scope",
+      "expected_status": "answered",
+      "status": "unknown",
+      "reason": "ungrounded",
+      "cited": [],
+      "gold_chunk_ids": [
+        "doc-leave:v2:ماده-7"
+      ]
+    },
+    {
+      "id": "g06",
+      "kind": "in_scope",
+      "expected_status": "answered",
+      "status": "unknown",
+      "reason": "ungrounded",
+      "cited": [],
+      "gold_chunk_ids": [
+        "doc-leave:v2:ماده-2"
+      ]
+    },
+    {
+      "id": "g07",
+      "kind": "in_scope",
+      "expected_status": "answered",
+      "status": "unknown",
+      "reason": "ungrounded",
+      "cited": [],
+      "gold_chunk_ids": [
+        "doc-insurance:v2:ماده-4"
+      ]
+    },
+    {
+      "id": "g08",
+      "kind": "in_scope",
+      "expected_status": "answered",
+      "status": "unknown",
+      "reason": "ungrounded",
+      "cited": [],
+      "gold_chunk_ids": [
+        "doc-insurance:v2:ماده-3"
+      ]
+    }
+  ]
+}
