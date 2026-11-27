@@ -41,6 +41,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging()
 
+    # FR-AUTH-05 / AT-AUTH-04: refuse to start `pilot` with the dev JWT secret.
+    from fastapi import Depends
+
+    from hr_assistant.platform.auth import ensure_jwt_secret_for_env, get_auth_user
+
+    ensure_jwt_secret_for_env(settings.environment, settings.jwt_secret)
+
+    # AT-AUTH-06: a non-local IDENTITY_PROVIDER fails clearly at startup (the
+    # port is wired; ERP/Saman connectors are later-phase stubs).
+    from hr_assistant.platform.db.session import get_engine as _default_engine
+    from hr_assistant.platform.identity.factory import get_identity_provider
+
+    get_identity_provider(_default_engine())
+
     # Shared, mutated by the startup probe and the background re-probe loop.
     llm_state: dict = {
         "ok": None,
@@ -169,11 +183,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return {"llm": _llm_health_field(llm_state)}
         return {"llm": _llm_health_field(llm_state), **llm_state}
 
+    from hr_assistant.api.admin_routes import router as admin_router
     from hr_assistant.api.auth_routes import router as auth_router
     from hr_assistant.api.me_routes import router as me_router
 
+    # FR-AUTH-06: /auth/login, /auth/refresh, /meta stay open; EVERYTHING else
+    # under /api/v1 requires a bearer token. demo-login is env-guarded in the
+    # route itself (FR-AUTH-08) but also needs no token to be reachable.
     app.include_router(auth_router, prefix="/api/v1")
-    app.include_router(me_router, prefix="/api/v1")
+    app.include_router(me_router, prefix="/api/v1", dependencies=[Depends(get_auth_user)])
+    app.include_router(admin_router, prefix="/api/v1")
 
     @app.get("/api/v1/meta", tags=["meta"])
     def meta() -> dict:
@@ -189,7 +208,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     flags = load_flags(settings)
     for module in ALL_MODULES:
         if flags.get(module.name, False):
-            app.include_router(module.router(), prefix=f"/api/v1/{module.name}")
+            app.include_router(
+                module.router(),
+                prefix=f"/api/v1/{module.name}",
+                dependencies=[Depends(get_auth_user)],  # FR-AUTH-06
+            )
 
     if settings.environment in DEV_ALLOWED_ENVS:
         from hr_assistant.api.dev_routes import router as dev_router

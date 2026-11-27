@@ -81,7 +81,7 @@ def client(migrated_engine, corpus) -> TestClient:
 def _login(client: TestClient, role: str) -> dict:
     resp = client.post("/api/v1/auth/demo-login", json={"role": role})
     assert resp.status_code == 200, resp.text
-    return {"Authorization": f"Bearer {resp.json()['token']}"}
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
 def _alert_id(client: TestClient, headers: dict) -> str:

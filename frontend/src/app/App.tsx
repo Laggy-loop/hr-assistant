@@ -6,10 +6,11 @@
 
 import { useEffect, useState, type ReactElement } from "react";
 import ChatPage from "../features/chat/ChatPage";
-import { getMeta, type Meta } from "../shared/api/client";
+import { getMeta, getRole, logout, tryRefresh, type Meta, type Role } from "../shared/api/client";
 import { fa } from "../shared/i18n/fa";
 import ConsolePage from "../console/ConsolePage";
 import LlmStatusDot from "../shared/ui/LlmStatusDot";
+import LoginPage from "../features/auth/LoginPage";
 
 const DEV_ENVS = new Set(["dev", "test", "demo"]);
 
@@ -19,6 +20,17 @@ export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaError, setMetaError] = useState(false);
   const [route, setRoute] = useState<string>(window.location.hash.replace("#", "") || "/");
+  // FR-AUTH-10: on load, try the httpOnly refresh cookie for a fresh access
+  // token in memory; without a session the login page shows.
+  const [authReady, setAuthReady] = useState(false);
+  const [role, setRole] = useState<Role | null>(getRole());
+
+  useEffect(() => {
+    tryRefresh().then((ok) => {
+      setRole(getRole());
+      setAuthReady(ok);
+    });
+  }, []);
 
   useEffect(() => {
     getMeta()
@@ -75,16 +87,42 @@ export default function App() {
         </div>
         <div className="flex items-center gap-4">
           <LlmStatusDot />
+          {authReady && role && (
+            <>
+              <span className="text-xs text-slate-500">
+                {fa.shell.roleLabel}: {role}
+              </span>
+              <button
+                onClick={async () => {
+                  await logout();
+                  setRole(null);
+                  setAuthReady(false);
+                }}
+                className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+              >
+                {fa.shell.logout}
+              </button>
+            </>
+          )}
           <span className="text-sm text-slate-500">{fa.shell.footer}</span>
         </div>
       </header>
 
       <main className="flex-1">
-        {metaError && (
+        {!authReady && !metaError && (
+          <LoginPage
+            onLogin={(r) => {
+              setRole(r);
+              setAuthReady(true);
+            }}
+            demoAllowed={meta ? DEV_ENVS.has(meta.env) : false}
+          />
+        )}
+        {authReady && metaError && (
           <p className="mx-auto mt-6 max-w-2xl px-6 text-sm text-red-700">{fa.shell.metaError}</p>
         )}
-        {!metaError && current && current.render()}
-        {!metaError && !current && (
+        {authReady && !metaError && current && current.render()}
+        {authReady && !metaError && !current && (
           <p className="mx-auto mt-10 max-w-2xl px-6 text-sm text-slate-500">{fa.chat.empty}</p>
         )}
       </main>

@@ -13,6 +13,9 @@ REPO_ROOT = Path(__file__).resolve().parents[4]  # backend/src/hr_assistant/core
 DEFAULT_CONFIG_DIR = REPO_ROOT / "config"
 
 VALID_ENVS = ("dev", "test", "demo", "pilot")
+# Environments where the demo short-cuts exist (dev routes, /auth/demo-login).
+# "development" is the local host default kept alongside "dev".
+DEMO_LOGIN_ENVS = ("dev", "development", "test", "demo")
 
 
 def _read_version() -> str:
@@ -41,6 +44,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     config_dir: str = str(DEFAULT_CONFIG_DIR)
     jwt_secret: str = ""  # dev default in platform/auth; MUST be set outside local dev
+    # SRS v0.2.2 §5: identity source seam + token TTLs
+    identity_provider: str = "local"  # local | erp | saman (erp/saman = stub, AT-AUTH-06)
+    auth_access_ttl_min: int = 15  # FR-AUTH-02: access token TTL (minutes)
+    auth_refresh_ttl_days: int = 7  # FR-AUTH-02: refresh token TTL (days)
 
     @model_validator(mode="after")
     def _fill_version(self) -> Settings:

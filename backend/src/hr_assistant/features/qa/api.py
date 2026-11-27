@@ -30,31 +30,23 @@ if TYPE_CHECKING:
 
 router = APIRouter(tags=["qa"])  # prefix /api/v1/qa is added by the app factory
 
-# DEMO_DEFAULT asker: the synthetic introvert employee (works because the
-# generator uses the same dev-default PID_SECRET as the server).
-
-
-def _demo_asker_pid() -> str:
-    from hr_assistant.core.ids import pseudonymize
-
-    return pseudonymize("intro")
-
 
 @router.post("/chat", response_model=ChatResponse)
 def chat(
     req: ChatRequest,
     engine: Engine = Depends(get_engine),
     adapter: LLMAdapter = Depends(get_llm_adapter),
+    user: AuthUser = Depends(get_auth_user),
 ) -> ChatResponse:
-    """F1 over the fixed §3 answer graph (FR-GRAPH-01). LLM* errors are
+    """F1 over the fixed §3 answer graph (FR-GRAPH-01). The asker is ALWAYS the
+    token's pid (FR-AUTH-06, fixes D6 — no body override). LLM* errors are
     re-raised by run_answer_graph and mapped to problem responses here (D3/D5)."""
-    asker = req.asker_pid or _demo_asker_pid()
     try:
         from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider
 
         result = run_answer_graph(
             question=req.question,
-            asker_pid=asker,
+            asker_pid=user.pid,
             engine=engine,
             adapter=adapter,
             embedder=get_embedding_provider(),
