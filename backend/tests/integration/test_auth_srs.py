@@ -57,9 +57,23 @@ def migrated_engine():
 
 
 @pytest.fixture(scope="module")
-def client_with_user(migrated_engine):
+def corpus(tmp_path_factory):
+    """Synthetic people + policies, generated into tmp if not already present."""
+    from pathlib import Path
+
+    from data.synthetic.generate import DEFAULT_OUT, generate
+
+    if (DEFAULT_OUT / "policies").exists():
+        return DEFAULT_OUT
+    out = tmp_path_factory.mktemp("corpus")
+    generate(out_dir=out)
+    return Path(out)
+
+
+@pytest.fixture(scope="module")
+def client_with_user(migrated_engine, corpus):
     """App client + one real local user (password login works)."""
-    seed(migrated_engine)
+    seed(migrated_engine, corpus / "people.json")
     username = f"auth-test-{uuid.uuid4().hex[:6]}"
     password = "correct-horse-9"
     hr_pid = pseudonymize("hr")
