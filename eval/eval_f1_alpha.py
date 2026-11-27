@@ -40,12 +40,31 @@ from data.synthetic.generate import DEFAULT_OUT, generate
 
 
 def ensure_setup(engine) -> int:
+    """Corpus + people + golden items, all (re-)ingested with the ACTIVE
+    embedder so the eval measures one coherent embed_model (FR-KB-03)."""
     if not (DEFAULT_OUT / "policies").exists():
         generate(out_dir=DEFAULT_OUT)
-    # the eval runner itself asks questions -> it needs a person row (FK)
+    from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider
+    from hr_assistant.features.qa.adapters.ingest import ingest_version
     from hr_assistant.platform.db.seed import seed
 
     seed(engine)
+    embedder = get_embedding_provider()
+    for doc in ("doc-leave", "doc-insurance", "doc-benefits"):
+        ingest_version(
+            DEFAULT_OUT / "policies" / f"{doc}-v1.docx", engine, embedder,
+            mark_superseded=False, category="company_policy",
+        )
+    for doc in ("doc-leave", "doc-insurance", "doc-benefits"):
+        ingest_version(
+            DEFAULT_OUT / "policies" / f"{doc}-v2.docx", engine, embedder,
+            mark_superseded=True, category="company_policy",
+        )
+    for doc in ("doc-labor-leave", "doc-labor-hours"):
+        ingest_version(
+            DEFAULT_OUT / "policies" / f"{doc}-v1.docx", engine, embedder,
+            mark_superseded=True, category="labor_ministry",
+        )
     return seed_golden_items(engine, REPO_ROOT / "eval" / "golden_f1.jsonl")
 
 
