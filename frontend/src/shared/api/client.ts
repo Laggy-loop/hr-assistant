@@ -77,30 +77,70 @@ export type UnansweredQuestion = {
   summary_fa: string | null;
 };
 
-// --- auth state -------------------------------------------------------------
+// --- auth state (FR-AUTH-10: access token in MEMORY only, refresh in an
+// httpOnly cookie managed by the server; nothing token-like in localStorage) --
 
-const TOKEN_KEY = "hr_token";
-const ROLE_KEY = "hr_role";
+let accessToken: string | null = null;
+let currentRole: Role | null = null;
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return accessToken;
 }
 
 export function getRole(): Role | null {
-  const role = localStorage.getItem(ROLE_KEY);
-  return role === "employee" || role === "manager" || role === "hr" || role === "ceo"
-    ? role
-    : null;
+  return currentRole;
 }
 
 export function setAuth(token: string, role: Role): void {
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(ROLE_KEY, role);
+  accessToken = token;
+  currentRole = role;
 }
 
 export function clearAuth(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(ROLE_KEY);
+  accessToken = null;
+  currentRole = null;
+}
+
+export type LoginResult = { access_token: string; expires_in: number; role: Role };
+
+/** Username/password login (FR-AUTH-02); refresh cookie set by the server. */
+export async function login(username: string, password: string): Promise<LoginResult> {
+  const resp = await fetch(`${API_BASE}/api/v1/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  const data = await parse<{
+    access_token: string;
+    expires_in: number;
+    role: Role;
+  }>(resp);
+  setAuth(data.access_token, data.role);
+  return data;
+}
+
+/** Silent refresh on load: the httpOnly cookie returns a fresh access token. */
+export async function tryRefresh(): Promise<boolean> {
+  try {
+    const resp = await fetch(`${API_BASE}/api/v1/auth/refresh`, { method: "POST" });
+    if (!resp.ok) return false;
+    const data = (await resp.json()) as { access_token: string; role: Role };
+    setAuth(data.access_token, data.role);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await fetch(`${API_BASE}/api/v1/auth/logout`, {
+      method: "POST",
+      headers: { ...authHeaders() },
+    });
+  } finally {
+    clearAuth();
+  }
 }
 
 function authHeaders(): Record<string, string> {
@@ -138,6 +178,15 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
   return parse<T>(resp);
 }
 
+async function patch<T>(path: string, body?: unknown): Promise<T> {
+  const resp = await fetch(`${API_BASE}${path}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", ...authHeaders() },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return parse<T>(resp);
+}
+
 // --- product endpoints --------------------------------------------------------
 
 export async function getMeta(): Promise<Meta> {
@@ -160,8 +209,15 @@ export async function getLlmHealth(): Promise<LlmHealth> {
   return parse<LlmHealth>(resp);
 }
 
-export async function demoLogin(role: Role): Promise<{ token: string; pid: string; role: Role }> {
-  return post("/api/v1/auth/demo-login", { role });
+export async function demoLogin(role: Role): Promise<LoginResult> {
+  const resp = await post<{
+    access_token: string;
+    expires_in: number;
+    pid: string;
+    role: Role;
+  }>("/api/v1/auth/demo-login", { role });
+  setAuth(resp.access_token, resp.role);
+  return resp;
 }
 
 export async function askChat(body: ChatRequest): Promise<ChatResponse> {
@@ -232,6 +288,44 @@ export type RetrievalTrace = {
   verdict: string;
   answer: string;
 };
+
+// --- admin users (FR-AUTH-07, HR-only) ---------------------------------------
+
+export type AdminUser = {
+  user_id: string;
+  username: string;
+  pid: string;
+  role: Role;
+  is_active: boolean;
+  last_login_at: string | null;
+};
+
+export async function listUsers(): Promise<{ users: AdminUser[] }> {
+  return get("/api/v1/admin/users");
+}
+
+export async function createUser(body: {
+  username: string;
+  password: string;
+  pid: string;
+  role: Role;
+}): Promise<AdminUser> {
+  return post("/api/v1/admin/users", body);
+}
+
+export async function updateUser(
+  userId: string,
+  body: { role?: Role; is_active?: boolean },
+): Promise<{ user_id: string }> {
+  return patch(`/api/v1/admin/users/${userId}`, body);
+}
+
+export async function resetPassword(
+  userId: string,
+  new_password: string,
+): Promise<{ reset: boolean }> {
+  return post(`/api/v1/admin/users/${userId}/reset-password`, { new_password });
+}
 
 export const consoleApi = {
   seed: () => post<{ seeded_people: number }>("/dev/seed"),

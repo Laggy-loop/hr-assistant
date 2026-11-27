@@ -6,8 +6,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   consoleApi,
+  createUser,
   getMeta,
+  listUsers,
+  resetPassword,
   setAuth,
+  updateUser,
   type AuditRow,
   type F2Inspection,
   type LlmPayload,
@@ -16,7 +20,18 @@ import {
   type Role,
 } from "../shared/api/client";
 
-const TABS = ["data", "time", "f1", "f2", "llm", "eval", "roles", "audit", "flags"] as const;
+const TABS = [
+  "data",
+  "time",
+  "f1",
+  "f2",
+  "llm",
+  "eval",
+  "roles",
+  "users",
+  "audit",
+  "flags",
+] as const;
 
 type Tab = (typeof TABS)[number];
 
@@ -28,8 +43,9 @@ const TAB_LABELS: Record<Tab, string> = {
   llm: "5 · LLM payloads",
   eval: "6 · Eval runner",
   roles: "7 · Role switcher",
-  audit: "8 · Audit viewer",
-  flags: "9 · Feature flags",
+  users: "8 · User admin (FR-AUTH-07)",
+  audit: "9 · Audit viewer",
+  flags: "10 · Feature flags",
 };
 
 const PERSONAS = [
@@ -145,6 +161,8 @@ export default function ConsolePage() {
         {tab === "eval" && <EvalRunner />}
 
         {tab === "roles" && <RoleSwitcher say={say} />}
+
+        {tab === "users" && <UsersAdmin say={say} />}
 
         {tab === "audit" && <AuditViewer />}
 
@@ -307,6 +325,108 @@ function RoleSwitcher({ say }: { say: (line: string) => void }) {
           />
         ))}
       </div>
+    </Section>
+  );
+}
+
+function UsersAdmin({ say }: { say: (line: string) => void }) {
+  const [users, setUsers] = useState<Awaited<ReturnType<typeof listUsers>>["users"] | null>(null);
+  const [form, setForm] = useState({ username: "", password: "", pid: "", role: "employee" });
+
+  const refresh = () => listUsers().then((r) => setUsers(r.users)).catch((err) => say(`list failed: ${String(err)}`));
+  useEffect(() => {
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <Section title="User admin — HR-only (FR-AUTH-07): create / role / deactivate / reset password, all audited">
+      <div className="flex flex-wrap items-end gap-2">
+        {(["username", "password", "pid"] as const).map((k) => (
+          <input
+            key={k}
+            value={form[k]}
+            onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+            placeholder={k}
+            className="rounded border border-slate-300 px-2 py-1 text-xs"
+          />
+        ))}
+        <select
+          value={form.role}
+          onChange={(e) => setForm({ ...form, role: e.target.value })}
+          className="rounded border border-slate-300 px-2 py-1 text-xs"
+        >
+          {["employee", "manager", "hr", "ceo"].map((r) => (
+            <option key={r}>{r}</option>
+          ))}
+        </select>
+        <Btn
+          label="create"
+          onClick={() =>
+            createUser({
+              username: form.username,
+              password: form.password,
+              pid: form.pid,
+              role: form.role as Role,
+            })
+              .then((u) => {
+                say(`created ${u.username} (${u.role})`);
+                refresh();
+              })
+              .catch((err) => say(`create failed: ${String(err)}`))
+          }
+        />
+        <Btn label="refresh" onClick={refresh} />
+      </div>
+      {users && (
+        <table className="mt-3 w-full text-xs">
+          <thead>
+            <tr className="text-left text-slate-500">
+              <th>username</th>
+              <th>role</th>
+              <th>active</th>
+              <th>last login</th>
+              <th>actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.user_id} className="border-t border-slate-100">
+                <td>{u.username}</td>
+                <td>{u.role}</td>
+                <td>{u.is_active ? "yes" : "no"}</td>
+                <td>{u.last_login_at?.slice(0, 19) ?? "-"}</td>
+                <td className="flex flex-wrap gap-1">
+                  <Btn
+                    label={u.is_active ? "deactivate" : "activate"}
+                    onClick={() =>
+                      updateUser(u.user_id, { is_active: !u.is_active })
+                        .then(() => {
+                          say(`${u.username}: is_active=${!u.is_active}`);
+                          refresh();
+                        })
+                        .catch((err) => say(`update failed: ${String(err)}`))
+                    }
+                  />
+                  <Btn
+                    label="reset pw"
+                    onClick={() => {
+                      const pw = window.prompt(`new password for ${u.username}`);
+                      if (!pw) return;
+                      resetPassword(u.user_id, pw)
+                        .then(() => {
+                          say(`${u.username}: password reset`);
+                          refresh();
+                        })
+                        .catch((err) => say(`reset failed: ${String(err)}`));
+                    }}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </Section>
   );
 }

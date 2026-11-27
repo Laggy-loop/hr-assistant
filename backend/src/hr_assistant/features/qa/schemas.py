@@ -28,7 +28,7 @@ class Answer(BaseModel):
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
-    asker_pid: str | None = None  # demo override; replaced by JWT identity in M5
+    # D6 (FR-AUTH-06): the asker is ALWAYS the token's pid — no body override.
     conversation_id: str | None = None  # FR-GRAPH-04: thread key; server creates if missing
 
 

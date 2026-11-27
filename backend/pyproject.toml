@@ -7,6 +7,7 @@ license = { text = "Proprietary" }
 
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.115",
     "fastembed>=0.7",
     "hazm>=0.12.1",
@@ -59,6 +60,8 @@ ignore = ["E501"]
 "**/auth_routes.py" = ["B008"]
 "**/me_routes.py" = ["B008"]
 "**/dev_routes.py" = ["B008"]
+"**/admin_routes.py" = ["B008"]
+"**/platform/auth.py" = ["B008"]
 
 [tool.mypy]
 python_version = "3.12"

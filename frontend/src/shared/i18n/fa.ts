@@ -16,6 +16,7 @@ export const fa = {
     navAlerts: "هشدارها",
     navData: "دسته‌داده‌های من",
     logout: "خروج",
+    roleLabel: "نقش",
     loginRequired: "برای این بخش وارد شوید.",
     metaError: "اتصال به سامانه برقرار نشد.",
     llmStatusOk: "مدل زبانی متصل است",
@@ -34,6 +35,9 @@ export const fa = {
     unknownNotice: "پاسخی یافت نشد؛ پرسش شما برای کارشناس منابع انسانی ثبت شد.",
   },
   login: {
+    username: "نام کاربری",
+    password: "گذرواژه",
+    submit: "ورود",
     subtitle: "ورود نمایشی — نقش خود را انتخاب کنید (کاربران دمو از قبل ساخته شده‌اند)",
     error: "خطا در ورود",
     note: "ورود واقعی با SSO در پایلوت اضافه می‌شود.",

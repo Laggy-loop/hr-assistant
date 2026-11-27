@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 from hr_assistant.api.app import create_app
 from hr_assistant.core.settings import Settings
 
-PILOT = Settings(environment="pilot", _env_file=None)  # type: ignore[call-arg]
+# FR-AUTH-05: pilot needs a REAL secret; AT-ENV-01 is about dev routes,
+# so give this Settings a strong one.
+PILOT = Settings(environment="pilot", jwt_secret="p" * 40, _env_file=None)  # type: ignore[call-arg]
 DEV = Settings(environment="dev", _env_file=None)  # type: ignore[call-arg]
 
 

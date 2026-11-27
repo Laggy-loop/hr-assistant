@@ -267,8 +267,11 @@ def test_at_llm_03_qa_chat_returns_502_problem(monkeypatch):
     # FR-GRAPH-01 (M6.2): the API path runs run_answer_graph — patch THAT;
     # the error still propagates through the same AppError -> problem mapping.
     monkeypatch.setattr(qa_api, "run_answer_graph", _raise)
+    from hr_assistant.platform.auth import AuthUser, get_auth_user
+
     app = create_app()
     app.dependency_overrides[get_engine] = lambda: None
+    app.dependency_overrides[get_auth_user] = lambda: AuthUser(pid="p-wiring", role="employee")
     with TestClient(app) as client:
         resp = client.post("/api/v1/qa/chat", json={"question": "سهمیه مرخصی چند روز است؟"})
     assert resp.status_code == 502

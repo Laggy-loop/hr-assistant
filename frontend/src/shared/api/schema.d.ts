@@ -5,6 +5,20 @@
 
 
 export interface paths {
+  "/api/v1/admin/users": {
+    /** List Users */
+    get: operations["list_users_api_v1_admin_users_get"];
+    /** Create User */
+    post: operations["create_user_api_v1_admin_users_post"];
+  };
+  "/api/v1/admin/users/{user_id}": {
+    /** Update User */
+    patch: operations["update_user_api_v1_admin_users__user_id__patch"];
+  };
+  "/api/v1/admin/users/{user_id}/reset-password": {
+    /** Reset Password */
+    post: operations["reset_password_api_v1_admin_users__user_id__reset_password_post"];
+  };
   "/api/v1/alerts": {
     /** List Alerts */
     get: operations["list_alerts_api_v1_alerts_get"];
@@ -43,8 +57,35 @@ export interface paths {
     post: operations["feedback_api_v1_alerts__alert_id__feedback_post"];
   };
   "/api/v1/auth/demo-login": {
-    /** Demo Login Route */
+    /**
+     * Demo Login Route
+     * @description FR-AUTH-08: demo login stays only in dev|test|demo environments.
+     */
     post: operations["demo_login_route_api_v1_auth_demo_login_post"];
+  };
+  "/api/v1/auth/login": {
+    /**
+     * Login
+     * @description Username/password login via the IdentityProvider port (SRS §5.2).
+     */
+    post: operations["login_api_v1_auth_login_post"];
+  };
+  "/api/v1/auth/logout": {
+    /**
+     * Logout
+     * @description Revoke the presented access token's jti + clear the refresh cookie.
+     */
+    post: operations["logout_api_v1_auth_logout_post"];
+  };
+  "/api/v1/auth/refresh": {
+    /**
+     * Refresh
+     * @description Rotate the refresh token (FR-AUTH-04): revoke old jti, issue a new pair.
+     *
+     * Reads the refresh token from the httpOnly cookie (preferred) or an
+     * Authorization header.
+     */
+    post: operations["refresh_api_v1_auth_refresh_post"];
   };
   "/api/v1/health/llm": {
     /**
@@ -79,7 +120,8 @@ export interface paths {
   "/api/v1/qa/chat": {
     /**
      * Chat
-     * @description F1 over the fixed §3 answer graph (FR-GRAPH-01). LLM* errors are
+     * @description F1 over the fixed §3 answer graph (FR-GRAPH-01). The asker is ALWAYS the
+     * token's pid (FR-AUTH-06, fixes D6 — no body override). LLM* errors are
      * re-raised by run_answer_graph and mapped to problem responses here (D3/D5).
      */
     post: operations["chat_api_v1_qa_chat_post"];
@@ -187,8 +229,6 @@ export interface components {
     };
     /** ChatRequest */
     ChatRequest: {
-      /** Asker Pid */
-      asker_pid?: string | null;
       /** Conversation Id */
       conversation_id?: string | null;
       /** Question */
@@ -225,6 +265,27 @@ export interface components {
       /** Version */
       version: string;
     };
+    /** CreateUserRequest */
+    CreateUserRequest: {
+      /** Password */
+      password: string;
+      /** Pid */
+      pid: string;
+      /** Role */
+      role: string;
+      /** Username */
+      username: string;
+    };
+    /**
+     * CredentialsRequest
+     * @description POST /auth/login body (SRS §5.3 FR-AUTH-02).
+     */
+    CredentialsRequest: {
+      /** Password */
+      password: string;
+      /** Username */
+      username: string;
+    };
     /** FeedbackRequest */
     FeedbackRequest: {
       /**
@@ -255,6 +316,18 @@ export interface components {
       /** Created Alerts */
       created_alerts: number;
     };
+    /** ResetPasswordRequest */
+    ResetPasswordRequest: {
+      /** New Password */
+      new_password: string;
+    };
+    /** UpdateUserRequest */
+    UpdateUserRequest: {
+      /** Is Active */
+      is_active?: boolean | null;
+      /** Role */
+      role?: string | null;
+    };
     /** ValidationError */
     ValidationError: {
       /** Context */
@@ -282,6 +355,123 @@ export type external = Record<string, never>;
 
 export interface operations {
 
+  /** List Users */
+  list_users_api_v1_admin_users_get: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Create User */
+  create_user_api_v1_admin_users_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateUserRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Update User */
+  update_user_api_v1_admin_users__user_id__patch: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+      path: {
+        user_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateUserRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Reset Password */
+  reset_password_api_v1_admin_users__user_id__reset_password_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+      path: {
+        user_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ResetPasswordRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /** List Alerts */
   list_alerts_api_v1_alerts_get: {
     parameters: {
@@ -456,7 +646,10 @@ export interface operations {
       };
     };
   };
-  /** Demo Login Route */
+  /**
+   * Demo Login Route
+   * @description FR-AUTH-08: demo login stays only in dev|test|demo environments.
+   */
   demo_login_route_api_v1_auth_demo_login_post: {
     requestBody: {
       content: {
@@ -470,6 +663,90 @@ export interface operations {
           "application/json": {
             [key: string]: unknown;
           };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Login
+   * @description Username/password login via the IdentityProvider port (SRS §5.2).
+   */
+  login_api_v1_auth_login_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CredentialsRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Logout
+   * @description Revoke the presented access token's jti + clear the refresh cookie.
+   */
+  logout_api_v1_auth_logout_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+      cookie?: {
+        hr_refresh?: string | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Refresh
+   * @description Rotate the refresh token (FR-AUTH-04): revoke old jti, issue a new pair.
+   *
+   * Reads the refresh token from the httpOnly cookie (preferred) or an
+   * Authorization header.
+   */
+  refresh_api_v1_auth_refresh_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+      cookie?: {
+        hr_refresh?: string | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": unknown;
         };
       };
       /** @description Validation Error */
@@ -604,10 +881,16 @@ export interface operations {
   };
   /**
    * Chat
-   * @description F1 over the fixed §3 answer graph (FR-GRAPH-01). LLM* errors are
+   * @description F1 over the fixed §3 answer graph (FR-GRAPH-01). The asker is ALWAYS the
+   * token's pid (FR-AUTH-06, fixes D6 — no body override). LLM* errors are
    * re-raised by run_answer_graph and mapped to problem responses here (D3/D5).
    */
   chat_api_v1_qa_chat_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
     requestBody: {
       content: {
         "application/json": components["schemas"]["ChatRequest"];
