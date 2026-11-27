@@ -73,8 +73,9 @@ def upgrade() -> None:
             text(
                 """
                 CREATE TABLE kb_access (
-                    category varchar(32) PRIMARY KEY,
-                    role     varchar(16) NOT NULL
+                    category varchar(32) NOT NULL,
+                    role     varchar(16) NOT NULL,
+                    PRIMARY KEY (category, role)
                 )
                 """
             )
