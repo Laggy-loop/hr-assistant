@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import statistics
 import sys
 import time
 from pathlib import Path
@@ -30,14 +29,14 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from sqlalchemy import create_engine  # noqa: E402
+from hr_assistant.core.settings import get_settings
+from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider
+from hr_assistant.features.qa.adapters.golden_repo import list_items, seed_golden_items
+from hr_assistant.features.qa.graph import run_answer_graph
+from hr_assistant.platform.llm.adapter import get_llm_adapter
+from sqlalchemy import create_engine
 
-from data.synthetic.generate import DEFAULT_OUT, generate  # noqa: E402
-from hr_assistant.core.settings import get_settings  # noqa: E402
-from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider  # noqa: E402
-from hr_assistant.features.qa.adapters.golden_repo import list_items, seed_golden_items  # noqa: E402
-from hr_assistant.features.qa.graph import run_answer_graph  # noqa: E402
-from hr_assistant.platform.llm.adapter import get_llm_adapter  # noqa: E402
+from data.synthetic.generate import DEFAULT_OUT, generate
 
 
 def ensure_setup(engine) -> int:
@@ -73,7 +72,10 @@ def main() -> int:
 
     adapter = get_llm_adapter()
     embedder = get_embedding_provider()
-    model = getattr(getattr(adapter, "_provider", None), "model", None) or adapter.provider_name
+    model = (
+        getattr(getattr(adapter, "_provider", None), "model", None)
+        or adapter.provider_name
+    )
 
     results: list[dict] = []
     latencies: list[float] = []
@@ -119,17 +121,23 @@ def main() -> int:
         # gold ids use full chunk ids; a cited id matches when doc+clause agree
         def norm(cid: str) -> str:
             parts = cid.split(":")
-            return f"{parts[0]}:ماده-{parts[2].split('-')[-1]}" if len(parts) == 3 else cid
+            return (
+                f"{parts[0]}:ماده-{parts[2].split('-')[-1]}" if len(parts) == 3 else cid
+            )
 
         cited = {norm(c) for c in r["cited"] if c}
         return any(norm(g) in cited for g in r["gold_chunk_ids"])
 
     hit_at_k = sum(1 for r in in_scope if _gold_hit(r)) / max(1, len(in_scope))
-    hallucination = sum(1 for r in risky if r["status"] == "answered") / max(1, len(risky))
-    false_refusal = sum(1 for r in in_scope if r["status"] == "unknown") / max(1, len(in_scope))
-    expected_match = sum(1 for r in results if r["status"] == r["expected_status"]) / max(
-        1, len(results)
+    hallucination = sum(1 for r in risky if r["status"] == "answered") / max(
+        1, len(risky)
     )
+    false_refusal = sum(1 for r in in_scope if r["status"] == "unknown") / max(
+        1, len(in_scope)
+    )
+    expected_match = sum(
+        1 for r in results if r["status"] == r["expected_status"]
+    ) / max(1, len(results))
 
     report = {
         "model": model,
@@ -137,8 +145,14 @@ def main() -> int:
         "per_kind": {
             kind: {
                 "total": sum(1 for r in results if r["kind"] == kind),
-                "answered": sum(1 for r in results if r["kind"] == kind and r["status"] == "answered"),
-                "unknown": sum(1 for r in results if r["kind"] == kind and r["status"] == "unknown"),
+                "answered": sum(
+                    1
+                    for r in results
+                    if r["kind"] == kind and r["status"] == "answered"
+                ),
+                "unknown": sum(
+                    1 for r in results if r["kind"] == kind and r["status"] == "unknown"
+                ),
             }
             for kind in ("in_scope", "out_of_scope", "adversarial", "personal")
         },
@@ -161,7 +175,9 @@ def main() -> int:
     print("\n== Alpha eval report ==")
     print(f"model: {model} | items: {len(results)} (seeded: {n_seeded})")
     for kind, stats_ in report["per_kind"].items():
-        print(f"  {kind:<14} answered={stats_['answered']:<3} unknown={stats_['unknown']:<3} total={stats_['total']}")
+        print(
+            f"  {kind:<14} answered={stats_['answered']:<3} unknown={stats_['unknown']:<3} total={stats_['total']}"
+        )
     print(f"retrieval hit@k (in_scope): {report['retrieval_hit_at_k']}")
     print(f"hallucination rate: {report['hallucination_rate']} (gate: 0)")
     print(f"false refusal rate: {report['false_refusal_rate']} (gate: <= 0.20)")
@@ -169,7 +185,9 @@ def main() -> int:
     print(f"report: {out}")
 
     if model == "fake":
-        print("\nNOTE: LLM_PROVIDER=fake — numbers are smoke-only, not a real-model measurement.")
+        print(
+            "\nNOTE: LLM_PROVIDER=fake — numbers are smoke-only, not a real-model measurement."
+        )
         print("GATES: SKIPPED (fake provider; run with a real LLM_PROVIDER to measure)")
         return 0
     gates_ok = all(report["gates"].values())
