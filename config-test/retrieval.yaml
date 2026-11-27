@@ -1,0 +1,41 @@
+# Retrieval configuration (F1) — skeleton created in M0; values are filled and
+# tuned against the golden set in M2.
+#
+# Every numeric value below is a DEMO_DEFAULT: a placeholder for the demo, NOT a
+# validated result. `# not validated; calibrate in pilot` applies to all of them.
+
+# SRS v0.2.2 §6.2.2 retrieval gate: refuse to generate when retrieval is weak.
+# min_dense_score 0.80 is calibrated for e5-large; MEASURE with `make eval`
+# before shipping a change (do not ship an unmeasured value).
+gate:
+  enabled: true
+  min_dense_score: 0.0
+  require_lexical_overlap: false
+
+retrieval:
+  # Hybrid retrieval: dense (pgvector) + lexical, fused with Reciprocal Rank Fusion.
+  fusion: "rrf"
+  rrf_k: 60            # DEMO_DEFAULT — not validated; calibrate in pilot
+  top_k_dense: 20      # DEMO_DEFAULT — not validated; calibrate in pilot
+  top_k_lexical: 20    # DEMO_DEFAULT — not validated; calibrate in pilot
+  top_k_final: 8       # DEMO_DEFAULT — not validated; calibrate in pilot
+
+  # Retrieval filters: only active document versions (FR-03) and caller-accessible docs (FR-13).
+  only_active_versions: true
+
+  # Reranker is cut first if time is short (BUILD-SPEC §14 cut order). Kept off in M0.
+  reranker:
+    enabled: false     # DEMO_DEFAULT — off in the prototype until retrieval eval justifies it
+
+embedding:
+  # BUILD-SPEC names BGE-M3; fastembed (ONNX CPU) does not ship it, so the
+  # spec's named alternative intfloat/multilingual-e5-large is used — see
+  # docs/decisions/ADR-0002-embedding-e5-fastembed.md. Override via EMBED_MODEL.
+  model: "intfloat/multilingual-e5-large"   # 1024-dim dense
+  dim: 1024
+
+eval:
+  # AT-F1-01: gold clause must appear in the top results. Target is a
+  # DEMO_DEFAULT — not validated; calibrate in pilot.
+  target_hit_rate: 1.0
+  top_k: 8

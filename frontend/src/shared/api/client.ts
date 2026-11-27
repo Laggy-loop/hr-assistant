@@ -327,6 +327,31 @@ export async function resetPassword(
   return post(`/api/v1/admin/users/${userId}/reset-password`, { new_password });
 }
 
+// --- golden set (FR-GT-01: HR adds items from the UI) ------------------------
+
+export type GoldenItem = {
+  id: string;
+  question_fa: string;
+  expected_status: string;
+  gold_chunk_ids: string[];
+  kind: string;
+  created_by: string | null;
+};
+
+export async function addToGoldenSet(body: {
+  question_fa: string;
+  expected_status: string;
+  kind: string;
+  gold_chunk_ids?: string[];
+  gold_answer_fa?: string | null;
+}): Promise<GoldenItem> {
+  return post("/api/v1/qa/golden", body);
+}
+
+export async function listGolden(kind?: string): Promise<{ items: GoldenItem[] }> {
+  return get(`/api/v1/qa/golden${kind ? `?kind=${kind}` : ""}`);
+}
+
 export const consoleApi = {
   seed: () => post<{ seeded_people: number }>("/dev/seed"),
   reset: () => post<{ reset: boolean; seeded_people: number }>("/dev/reset"),

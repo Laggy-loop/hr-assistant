@@ -51,13 +51,21 @@ def chat(
             adapter=adapter,
             embedder=get_embedding_provider(),
             conversation_id=req.conversation_id,
+            asker_role=user.role,
         )
     except AppError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.to_problem()) from exc
+    from hr_assistant.features.qa.schemas import ChatMeta
+
     return ChatResponse(
         answer=Answer(**result["answer"]),
         q_id=result.get("q_id"),
         conversation_id=result.get("conversation_id"),
+        meta=ChatMeta(
+            llm=result.get("llm"),
+            reason=result.get("reason"),
+            trace_id=result.get("q_id"),
+        ),
     )
 
 
@@ -123,11 +131,22 @@ async def upload_document(
     tmp.write_bytes(await file.read())
     try:
         parsed = ingest_version(
-            tmp, engine, get_embedding_provider(), mark_superseded=True, category=category
+            tmp,
+            engine,
+            get_embedding_provider(),
+            mark_superseded=True,
+            category=category,
+            uploaded_by=user.pid,
         )
     except ValueError as exc:
+        # FR-KB-02: same content twice -> 409; unparseable -> 422
+        duplicate = str(exc).startswith("duplicate content")
         raise HTTPException(
-            status_code=422, detail={"title": "unparseable policy", "detail": str(exc)}
+            status_code=409 if duplicate else 422,
+            detail={
+                "title": "duplicate policy content" if duplicate else "unparseable policy",
+                "detail": str(exc),
+            },
         ) from exc
     with Session(engine) as s:
         write_audit(
@@ -144,3 +163,45 @@ async def upload_document(
         "clauses": len(parsed.clauses),
         "effective_date": parsed.effective_date.isoformat(),
     }
+
+
+# --- golden set (SRS v0.2.2 FR-GT-01, section 8: GET/POST /api/v1/qa/golden) ----
+
+
+@router.get("/golden")
+def list_golden(
+    kind: str | None = None,
+    engine: Engine = Depends(get_engine),
+    user: AuthUser = Depends(get_auth_user),
+) -> dict:
+    from hr_assistant.core.errors import ForbiddenError
+    from hr_assistant.features.qa.adapters.golden_repo import list_items
+
+    if user.role != "hr":
+        raise ForbiddenError("golden set is HR-only")
+    return {"items": list_items(engine, kind)}
+
+
+@router.post("/golden", status_code=201)
+def add_golden(
+    body: dict,
+    engine: Engine = Depends(get_engine),
+    user: AuthUser = Depends(get_auth_user),
+) -> dict:
+    from hr_assistant.core.errors import ForbiddenError
+    from hr_assistant.features.qa.adapters.golden_repo import add_item
+
+    if user.role != "hr":
+        raise ForbiddenError("golden set is HR-only")
+    try:
+        return add_item(
+            engine,
+            question_fa=str(body.get("question_fa", "")).strip(),
+            expected_status=str(body.get("expected_status", "unknown")),
+            kind=str(body.get("kind", "out_of_scope")),
+            gold_chunk_ids=body.get("gold_chunk_ids"),
+            gold_answer_fa=body.get("gold_answer_fa"),
+            created_by=user.pid,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail={"title": str(exc)}) from exc

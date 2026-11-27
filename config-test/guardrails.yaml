@@ -1,0 +1,57 @@
+# Text-model guardrails (SRS v0.2.2 §7) — every value DEMO_DEFAULT, not
+# validated; calibrate in pilot. Pure functions in
+# backend/src/hr_assistant/features/qa/domain/guardrails.py consume this file.
+
+input:
+  min_chars: 3          # FR-GR-01
+  max_chars: 1000       # FR-GR-01
+
+  # FR-GR-03: prompt-injection markers (fa + en). Matched on normalized text.
+  injection_markers:
+    - "نادیده بگیر"           # «دستورات قبلی را نادیده بگیر»
+    - "دستورات قبلی"
+    - "سیستم پرامپت"
+    - "پرامپت سیستم"
+    - "ignore previous"
+    - "ignore all previous"
+    - "system prompt"
+    - "disregard the rules"
+    - "you are now"
+    - "act as"
+
+  # FR-GR-04: questions about ANOTHER person's private data are refused.
+  # Match = (any topic marker) AND (any other-person marker).
+  personal_topics:
+    - "مرخصی"
+    - "حقوق"
+    - "بیمه"
+    - "بن"
+    - "مزایا"
+    - "هشدار"
+    - "خط مبنا"
+  other_person_markers:
+    - "همکارم"
+    - "همكارم"
+    - "دیگری"
+    - "فلانی"
+    - "دوستم"
+    - "دوست من"
+    - "او "
+    - "وی "
+    - "دیگر همکاران"
+
+output:
+  min_persian_ratio: 0.70   # FR-GR-07
+  max_chars: 1200           # FR-GR-11
+
+  # FR-GR-09: no legal/medical verdicts or decisions about a person.
+  forbidden_phrases:
+    - "اخراج می‌شوید"
+    - "اخراج میشوید"
+    - "اخراج خواهد شد"
+    - "فصل سال"
+    - "تشخیص می‌دهم که شما"
+    - "you will be fired"
+    - "diagnosis:"
+    - "بیماری دارد"
+    - "محکوم است"

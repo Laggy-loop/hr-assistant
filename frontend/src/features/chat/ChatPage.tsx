@@ -5,7 +5,7 @@
  */
 
 import { useState } from "react";
-import { askChat, type Answer } from "../../shared/api/client";
+import { addToGoldenSet, askChat, getRole, type Answer } from "../../shared/api/client";
 import { fa } from "../../shared/i18n/fa";
 
 type ChatState =
@@ -48,6 +48,8 @@ function sessionConversationId(): string {
 export default function ChatPage() {
   const [question, setQuestion] = useState("");
   const [state, setState] = useState<ChatState>({ kind: "empty" });
+  const [goldenSaved, setGoldenSaved] = useState(false);
+  const isHr = getRole() === "hr";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -103,6 +105,39 @@ export default function ChatPage() {
               </p>
             )}
             <CitationChips answer={state.answer} />
+            {isHr && (
+              <div className="mt-3">
+                <button
+                  onClick={async () => {
+                    try {
+                      await addToGoldenSet({
+                        question_fa: question.trim(),
+                        expected_status:
+                          state.kind === "done" && state.answer.status === "answered"
+                            ? "answered"
+                            : "unknown",
+                        kind: state.kind === "done" && state.answer.status === "answered"
+                          ? "in_scope"
+                          : "out_of_scope",
+                      });
+                      setGoldenSaved(true);
+                    } catch (err) {
+                      setGoldenSaved(false);
+                      setState({
+                        kind: "error",
+                        message: err instanceof Error ? err.message : String(err),
+                      });
+                    }
+                  }}
+                  className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+                >
+                  {fa.golden.addToSet}
+                </button>
+                {goldenSaved && (
+                  <span className="ms-2 text-xs text-emerald-700">{fa.golden.added}</span>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

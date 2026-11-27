@@ -12,6 +12,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 os.environ.setdefault("EMBED_PROVIDER", "mock")
+# test config: retrieval gate OFF (mock embeddings cannot be calibrated)
+os.environ.setdefault(
+    "CONFIG_DIR",
+    str(Path(__file__).resolve().parents[3] / "config-test"),
+)
 
 from alembic import command as alembic_command  # noqa: E402
 from alembic import config as alembic_config  # noqa: E402

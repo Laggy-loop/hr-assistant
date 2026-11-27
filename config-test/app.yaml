@@ -1,0 +1,40 @@
+# Application-level configuration (M3).
+# Every value is DEMO_DEFAULT — not validated; calibrate in pilot.
+
+llm:
+  # FR-LIVE-04: background re-probe interval for the LLM status (seconds).
+  probe_interval_s: 300
+
+personal_data:
+  # FR-05: personal answers via a PersonalDataSource interface. The prototype
+  # ships a deterministic synthetic implementation; the real connector is an
+  # open decision (QUESTIONS.md Q5) — do not present values as real.
+  enabled: true
+  source: synthetic
+  # Named contact for informal staff with no record (AT-F1-06).
+  contact_fa: "کارشناس منابع انسانی"
+
+  # Deterministic demo leave balance range (days) — NOT validated data.
+  balance_min_days: 18
+  balance_range_days: 9
+
+  # Personal-intent keywords (normalized matching). DEMO_DEFAULT list.
+  intent_keywords:
+    - "مرخصیام"        # مرخصی‌ام (ZWNJ-stripped form)
+    - "مرخصی من"
+    - "مانده مرخصی"
+    - "چقدر مانده"
+    - "مزایای من"
+    - "بیمه من"
+    - "بن من"
+
+
+transparency:
+  # Hybrid transparency model (FR-15): notice + data categories; never alert
+  # content for employees (AT-NOTICE-02). Labels are DEMO defaults — wording
+  # details remain open (QUESTIONS.md Q13).
+  data_categories_fa:
+    - "زمان‌بندی و وضعیت تسک‌های شما (از ابزار تسک‌ها)"
+    - "شمار مشارکت شما در جلسات (از صورت‌جلسه‌ها)"
+    - "مشاهدات کوتاه هفتگی مدیر درباره‌ی کار با شما"
+    - "تاریخچه‌ی پرسش‌های شما از دستیار"

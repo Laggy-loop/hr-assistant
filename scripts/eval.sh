@@ -11,3 +11,6 @@ fi
 
 echo "== F1 retrieval eval (AT-F1-01) =="
 uv run --project backend python eval/eval_f1_retrieval.py
+
+echo "== Alpha golden-set eval (SRS 6.4) =="
+uv run --project backend python eval/eval_f1_alpha.py

@@ -59,6 +59,10 @@ export const fa = {
     expand: "جزئیات و شواهد",
     collapse: "بستن جزئیات",
   },
+  golden: {
+    addToSet: "افزودن به مجموعه‌ی طلایی",
+    added: "به مجموعه‌ی طلایی اضافه شد.",
+  },
   dataCategories: {
     heading: "دسته‌داده‌های من",
   },

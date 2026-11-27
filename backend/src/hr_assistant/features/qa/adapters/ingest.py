@@ -36,6 +36,7 @@ def ingest_version(
     embedder: EmbeddingProvider,
     mark_superseded: bool = True,
     category: str | None = None,
+    uploaded_by: str | None = None,
 ) -> ParsedPolicyDoc:
     """Ingest one policy docx version. Returns the parsed doc.
 
@@ -44,7 +45,24 @@ def ingest_version(
     """
     parsed = parse_policy_docx(path)
 
+    # FR-KB-02: identical content (same sha256) is a duplicate -> ValueError
+    # (the API maps it to 409); no duplicate version row.
+    import hashlib
+
+    sha = hashlib.sha256(Path(path).read_bytes()).hexdigest()
     with Session(engine) as session:
+        same_content = session.execute(
+            select(Document.doc_id, Document.version).where(Document.source_sha256 == sha)
+        ).first()
+        # FR-KB-02: block only NEW (doc, version) rows with copied content;
+        # re-ingesting the SAME doc/version stays idempotent (dev/demo flows).
+        if same_content is not None and (same_content[0], same_content[1]) != (
+            parsed.doc_id,
+            parsed.version,
+        ):
+            raise ValueError(
+                f"duplicate content: already ingested as {same_content[0]}@{same_content[1]}"
+            )
         if mark_superseded:
             others = (
                 session.execute(
@@ -67,12 +85,16 @@ def ingest_version(
                 doc_type=_doc_type_for(parsed.doc_id),
                 effective_date=parsed.effective_date,
                 status="active",
+                source_sha256=sha,
+                uploaded_by=uploaded_by,
             )
             session.add(document)
         else:
             document.status = "active"
             document.title = parsed.title
             document.effective_date = parsed.effective_date
+            document.source_sha256 = sha
+            document.uploaded_by = uploaded_by
 
         # clause chunks for THIS version (idempotent re-ingest)
         texts = [normalize_fa(c.text) for c in parsed.clauses]
@@ -80,6 +102,7 @@ def ingest_version(
         for clause, normalized, vector in zip(parsed.clauses, texts, vectors, strict=False):
             cid = chunk_id_for(parsed.doc_id, parsed.version, clause.clause_no)
             chunk = session.get(Chunk, cid)
+            embed_model = getattr(embedder, "model", None) or "unknown"
             if chunk is None:
                 chunk = Chunk(
                     chunk_id=cid,
@@ -89,12 +112,16 @@ def ingest_version(
                     text=clause.text,
                     text_normalized=normalized,
                     embedding=vector,
+                    token_count=len(normalized.split()),
+                    embed_model=str(embed_model),
                 )
                 session.add(chunk)
             else:
                 chunk.text = clause.text
                 chunk.text_normalized = normalized
                 chunk.embedding = vector
+                chunk.token_count = len(normalized.split())
+                chunk.embed_model = str(embed_model)
         session.commit()
     return parsed
 

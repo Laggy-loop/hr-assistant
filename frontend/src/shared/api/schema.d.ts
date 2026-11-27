@@ -136,6 +136,12 @@ export interface paths {
      */
     post: operations["upload_document_api_v1_qa_documents_post"];
   };
+  "/api/v1/qa/golden": {
+    /** List Golden */
+    get: operations["list_golden_api_v1_qa_golden_get"];
+    /** Add Golden */
+    post: operations["add_golden_api_v1_qa_golden_post"];
+  };
   "/api/v1/qa/questions/unanswered": {
     /**
      * Unanswered Questions
@@ -227,6 +233,19 @@ export interface components {
       /** File */
       file: string;
     };
+    /**
+     * ChatMeta
+     * @description SRS §8: response meta — which model answered, why (if not answered),
+     * and the trace id for the Test Console.
+     */
+    ChatMeta: {
+      /** Llm */
+      llm?: string | null;
+      /** Reason */
+      reason?: string | null;
+      /** Trace Id */
+      trace_id?: string | null;
+    };
     /** ChatRequest */
     ChatRequest: {
       /** Conversation Id */
@@ -239,6 +258,7 @@ export interface components {
       answer: components["schemas"]["Answer"];
       /** Conversation Id */
       conversation_id?: string | null;
+      meta?: components["schemas"]["ChatMeta"] | null;
       /** Q Id */
       q_id?: string | null;
     };
@@ -935,6 +955,64 @@ export interface operations {
     responses: {
       /** @description Successful Response */
       200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** List Golden */
+  list_golden_api_v1_qa_golden_get: {
+    parameters: {
+      query?: {
+        kind?: string | null;
+      };
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Add Golden */
+  add_golden_api_v1_qa_golden_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          [key: string]: unknown;
+        };
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
         content: {
           "application/json": {
             [key: string]: unknown;
