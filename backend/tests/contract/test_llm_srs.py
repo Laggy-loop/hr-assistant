@@ -171,15 +171,11 @@ def test_at_llm_05_response_format_rejected_falls_back_and_caches():
         body = json.loads(request.content.decode("utf-8"))
         calls.append(body)
         if body.get("response_format"):
-            return httpx.Response(
-                400, json={"error": {"message": "response_format not supported"}}
-            )
+            return httpx.Response(400, json={"error": {"message": "response_format not supported"}})
         return httpx.Response(
             200,
             json={
-                "choices": [
-                    {"message": {"role": "assistant", "content": '{"status": "answered"}'}}
-                ]
+                "choices": [{"message": {"role": "assistant", "content": '{"status": "answered"}'}}]
             },
         )
 

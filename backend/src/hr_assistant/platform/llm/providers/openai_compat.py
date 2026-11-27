@@ -82,9 +82,7 @@ class OpenAICompatProvider:
 
     @staticmethod
     def _merge_system(messages: list[ChatMessage], extra_system: str) -> list[ChatMessage]:
-        out: list[ChatMessage] = [
-            {"role": m["role"], "content": m["content"]} for m in messages
-        ]
+        out: list[ChatMessage] = [{"role": m["role"], "content": m["content"]} for m in messages]
         for _i, m in enumerate(out):
             if m["role"] == "system":
                 m["content"] = f"{m['content']}\n\n{extra_system}"
@@ -103,9 +101,7 @@ class OpenAICompatProvider:
     ) -> dict:
         body: dict[str, Any] = {
             "model": self.model,
-            "messages": [
-                {"role": m["role"], "content": m["content"]} for m in messages
-            ],
+            "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
         }
@@ -147,30 +143,40 @@ class OpenAICompatProvider:
                 if attempt >= self.max_retries:
                     logger.error(
                         "llm transport failed",
-                        extra={"provider": "openai_compat", "model": self.model,
-                               "status": "transport_error",
-                               "request_id": request_id},
+                        extra={
+                            "provider": "openai_compat",
+                            "model": self.model,
+                            "status": "transport_error",
+                            "request_id": request_id,
+                        },
                     )
                     raise LLMTimeout(str(exc)) from exc
-                logger.warning("llm transport error, retrying",
-                               extra={"attempt": attempt + 1})
+                logger.warning("llm transport error, retrying", extra={"attempt": attempt + 1})
                 time.sleep(delay)
                 delay *= 2
                 attempt += 1
                 continue
 
             if resp.status_code in (429, *range(500, 600)) and attempt < self.max_retries:
-                logger.warning("llm retryable status, backing off",
-                               extra={"status": resp.status_code, "attempt": attempt + 1})
+                logger.warning(
+                    "llm retryable status, backing off",
+                    extra={"status": resp.status_code, "attempt": attempt + 1},
+                )
                 time.sleep(delay)
                 delay *= 2
                 attempt += 1
                 continue
 
-            logger.info("llm call",
-                        extra={"provider": "openai_compat", "model": self.model,
-                               "latency_ms": int((time.perf_counter() - started) * 1000),
-                               "status": resp.status_code, "request_id": request_id})
+            logger.info(
+                "llm call",
+                extra={
+                    "provider": "openai_compat",
+                    "model": self.model,
+                    "latency_ms": int((time.perf_counter() - started) * 1000),
+                    "status": resp.status_code,
+                    "request_id": request_id,
+                },
+            )
             return resp
 
     # --- structured-mode ladder (FR-LLM-06) ----------------------------------------
@@ -212,8 +218,10 @@ class OpenAICompatProvider:
                     # Provider rejected the structured-output PARAM (AT-LLM-05):
                     # fall back to the next mode instead of failing the call.
                     # 401/404/429/5xx still raise typed errors below.
-                    logger.warning("structured param rejected, falling back",
-                                   extra={"mode": mode, "status": resp.status_code})
+                    logger.warning(
+                        "structured param rejected, falling back",
+                        extra={"mode": mode, "status": resp.status_code},
+                    )
                     continue
                 raise self._map_status(resp.status_code, resp.text[:300])
             try:
@@ -225,8 +233,7 @@ class OpenAICompatProvider:
                 raise LLMBadOutput(f"unparseable envelope: {exc}") from exc
 
             if not content.strip():
-                logger.warning("empty content, trying next structured mode",
-                               extra={"mode": mode})
+                logger.warning("empty content, trying next structured mode", extra={"mode": mode})
                 continue
 
             if schema is None:
@@ -234,8 +241,9 @@ class OpenAICompatProvider:
             try:
                 parsed = parse_structured(content)
             except Exception:
-                logger.warning("content not JSON, trying next structured mode",
-                               extra={"mode": mode})
+                logger.warning(
+                    "content not JSON, trying next structured mode", extra={"mode": mode}
+                )
                 continue
             if self._learned_mode is None:
                 # Cache the first working rung (prompt-mode success caches too,

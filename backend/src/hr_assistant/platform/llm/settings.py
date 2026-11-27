@@ -22,9 +22,7 @@ TEST_ENVS = ("test", "development")
 
 
 class LLMSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
-    )
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     llm_provider: str = ""  # empty -> fake in test env, startup error otherwise
     anthropic_model: str = ""
@@ -57,8 +55,7 @@ class LLMSettings(BaseSettings):
                 )
         if provider not in KNOWN_PROVIDERS:
             raise ValueError(
-                f"LLM_PROVIDER={provider!r} is unknown - "
-                f"expected one of {KNOWN_PROVIDERS}"
+                f"LLM_PROVIDER={provider!r} is unknown - expected one of {KNOWN_PROVIDERS}"
             )
         self.llm_provider = provider  # type: ignore[assignment]
         return self

@@ -42,8 +42,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
 
     # Shared, mutated by the startup probe and the background re-probe loop.
-    llm_state: dict = {"ok": None, "model": None, "latency_ms": None,
-                       "checked_at": None, "error": "not probed yet"}
+    llm_state: dict = {
+        "ok": None,
+        "model": None,
+        "latency_ms": None,
+        "checked_at": None,
+        "error": "not probed yet",
+    }
 
     def _run_probe() -> None:
         """Startup/re-probe: one tiny chat against the configured model (FR-LIVE-01).
