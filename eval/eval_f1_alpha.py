@@ -52,18 +52,27 @@ def ensure_setup(engine) -> int:
     embedder = get_embedding_provider()
     for doc in ("doc-leave", "doc-insurance", "doc-benefits"):
         ingest_version(
-            DEFAULT_OUT / "policies" / f"{doc}-v1.docx", engine, embedder,
-            mark_superseded=False, category="company_policy",
+            DEFAULT_OUT / "policies" / f"{doc}-v1.docx",
+            engine,
+            embedder,
+            mark_superseded=False,
+            category="company_policy",
         )
     for doc in ("doc-leave", "doc-insurance", "doc-benefits"):
         ingest_version(
-            DEFAULT_OUT / "policies" / f"{doc}-v2.docx", engine, embedder,
-            mark_superseded=True, category="company_policy",
+            DEFAULT_OUT / "policies" / f"{doc}-v2.docx",
+            engine,
+            embedder,
+            mark_superseded=True,
+            category="company_policy",
         )
     for doc in ("doc-labor-leave", "doc-labor-hours"):
         ingest_version(
-            DEFAULT_OUT / "policies" / f"{doc}-v1.docx", engine, embedder,
-            mark_superseded=True, category="labor_ministry",
+            DEFAULT_OUT / "policies" / f"{doc}-v1.docx",
+            engine,
+            embedder,
+            mark_superseded=True,
+            category="labor_ministry",
         )
     return seed_golden_items(engine, REPO_ROOT / "eval" / "golden_f1.jsonl")
 
