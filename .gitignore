@@ -34,6 +34,11 @@ data/synthetic/generated/
 qdrant-data/
 .cache/
 
+# --- Local debug captures (never commit: they contain runtime LLM traces) ---
+chat_out.json
+trace.json
+uvicorn.log
+
 # --- OS junk ---
 Thumbs.db
 .DS_Store

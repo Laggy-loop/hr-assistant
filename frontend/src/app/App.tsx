@@ -9,6 +9,7 @@ import ChatPage from "../features/chat/ChatPage";
 import { getMeta, type Meta } from "../shared/api/client";
 import { fa } from "../shared/i18n/fa";
 import ConsolePage from "../console/ConsolePage";
+import LlmStatusDot from "../shared/ui/LlmStatusDot";
 
 const DEV_ENVS = new Set(["dev", "test", "demo"]);
 
@@ -72,7 +73,10 @@ export default function App() {
             )}
           </nav>
         </div>
-        <span className="text-sm text-slate-500">{fa.shell.footer}</span>
+        <div className="flex items-center gap-4">
+          <LlmStatusDot />
+          <span className="text-sm text-slate-500">{fa.shell.footer}</span>
+        </div>
       </header>
 
       <main className="flex-1">

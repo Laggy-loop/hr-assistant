@@ -115,9 +115,34 @@ def dev_llm_payloads() -> dict:
 
 @router.get("/retrieval-trace/{q_id}")
 def dev_retrieval_trace(q_id: str) -> dict:
-    raise HTTPException(
-        status_code=501, detail="retrieval trace arrives with the F1 inspector (M5)"
-    )
+    """F1 inspector (§6.2 screen 3): q_id carries the question TEXT (dev tool) —
+    returns retrieved chunks, verifier verdict, and the generated answer."""
+    from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider
+    from hr_assistant.features.qa.adapters.retrieve import retrieve
+    from hr_assistant.features.qa.service import generate_from_llm
+    from hr_assistant.platform.db.session import get_engine
+    from hr_assistant.platform.llm.adapter import LLMAdapter
+
+    engine = get_engine()
+    chunks = retrieve(q_id, engine, get_embedding_provider())
+    if not chunks:
+        return {"chunks": [], "verdict": "no-chunks", "answer": None}
+    try:
+        llm_out = generate_from_llm(q_id, chunks, LLMAdapter())
+        verdict = llm_out.get("status", "unknown")
+        answer = llm_out.get("text_fa", "")
+        cited = llm_out.get("cited_chunk_ids", [])
+    except Exception as exc:  # noqa: BLE001 — inspector must not crash
+        verdict, answer, cited = f"llm-error: {exc}", "", []
+    return {
+        "chunks": [
+            c.citation_dict() | {"score": round(c.rrf_score, 4), "text": c.text[:200]}
+            for c in chunks
+        ],
+        "verdict": verdict,
+        "cited_chunk_ids": cited,
+        "answer": answer,
+    }
 
 
 @router.post("/eval/run")

@@ -633,6 +633,62 @@
         ]
       }
     },
+    "/api/v1/health/llm": {
+      "get": {
+        "description": "LLM status detail (FR-LIVE-02, UI status dot FR-LIVE-06).\n\n`probe=1` forces a fresh synchronous probe (AT-LIVE-01, make test-live).\nIn `pilot` only HR sees the full detail (model id, latency, error);\neveryone else gets just the ok/degraded/down field. Other envs are open.",
+        "operationId": "health_llm_api_v1_health_llm_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "probe",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Probe",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Authorization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health Llm Api V1 Health Llm Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Health Llm",
+        "tags": [
+          "health"
+        ]
+      }
+    },
     "/api/v1/me/data-categories": {
       "get": {
         "description": "Categories used about the CALLER — never alert content (AT-NOTICE-02).",
@@ -1164,6 +1220,7 @@
     },
     "/dev/retrieval-trace/{q_id}": {
       "get": {
+        "description": "F1 inspector (§6.2 screen 3): q_id carries the question TEXT (dev tool) —\nreturns retrieved chunks, verifier verdict, and the generated answer.",
         "operationId": "dev_retrieval_trace_dev_retrieval_trace__q_id__get",
         "parameters": [
           {

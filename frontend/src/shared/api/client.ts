@@ -145,6 +145,21 @@ export async function getMeta(): Promise<Meta> {
   return parse<Meta>(resp);
 }
 
+// LLM status dot (SRS v0.2.2 FR-LIVE-06): ok | degraded | down (+ detail when
+// the backend exposes it — pilot hides detail from non-HR).
+export type LlmHealth = {
+  llm: "ok" | "degraded" | "down";
+  ok?: boolean | null;
+  error?: string | null;
+};
+
+export async function getLlmHealth(): Promise<LlmHealth> {
+  const resp = await fetch(`${API_BASE}/api/v1/health/llm`, {
+    headers: { ...authHeaders() },
+  });
+  return parse<LlmHealth>(resp);
+}
+
 export async function demoLogin(role: Role): Promise<{ token: string; pid: string; role: Role }> {
   return post("/api/v1/auth/demo-login", { role });
 }

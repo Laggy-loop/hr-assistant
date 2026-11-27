@@ -80,10 +80,18 @@ def test_anthropic_without_model_env_raises(monkeypatch) -> None:
         LLMAdapter(provider="anthropic")
 
 
-def test_provider_default_is_anthropic(monkeypatch) -> None:
+def test_provider_default_is_fake_in_test_env(monkeypatch) -> None:
+    # SRS v0.2.2 AT-LLM-02: an empty LLM_PROVIDER is no longer silently
+    # "anthropic" — in the test env it resolves to the deterministic fake;
+    # outside it a startup error names the variable (see test_llm_srs.py).
+    import hr_assistant.core.settings as core_settings
     from hr_assistant.platform.llm.adapter import LLMSettings
 
-    for var in ("LLM_PROVIDER",):
-        monkeypatch.delenv(var, raising=False)
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+
+    class _Env:
+        environment = "test"
+
+    monkeypatch.setattr(core_settings, "get_settings", lambda: _Env())
     settings = LLMSettings(_env_file=None)
-    assert settings.llm_provider == "anthropic"  # FR-16: anthropic is the default
+    assert settings.llm_provider == "fake"
