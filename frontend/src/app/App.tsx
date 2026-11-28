@@ -12,7 +12,9 @@ import ConsolePage from "../console/ConsolePage";
 import LlmStatusDot from "../shared/ui/LlmStatusDot";
 import LoginPage from "../features/auth/LoginPage";
 
-const DEV_ENVS = new Set(["dev", "test", "demo"]);
+// Must mirror the backend DEMO_LOGIN_ENVS (core/settings.py): the local host
+// default env is "development", which the demo short-cuts also allow.
+const DEV_ENVS = new Set(["dev", "development", "test", "demo"]);
 
 type Route = { path: string; render: () => ReactElement };
 
