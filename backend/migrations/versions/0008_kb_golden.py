@@ -68,8 +68,8 @@ def upgrade() -> None:
                     created_at   timestamptz NOT NULL DEFAULT now()
                 )
                 """
-            )
         )
+    )
 
     bind.execute(
         text(

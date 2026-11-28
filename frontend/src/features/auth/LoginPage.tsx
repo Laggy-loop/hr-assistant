@@ -5,15 +5,8 @@
  */
 
 import { useState } from "react";
-import { demoLogin, login, type Role } from "../../shared/api/client";
+import { login, type Role } from "../../shared/api/client";
 import { fa } from "../../shared/i18n/fa";
-
-const ROLES: { role: Role; label: string }[] = [
-  { role: "employee", label: "کارمند" },
-  { role: "manager", label: "مدیر" },
-  { role: "hr", label: "منابع انسانی" },
-  { role: "ceo", label: "مدیرعامل" },
-];
 
 export default function LoginPage({
   onLogin,
@@ -26,7 +19,6 @@ export default function LoginPage({
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [demoBusy, setDemoBusy] = useState<Role | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -39,19 +31,6 @@ export default function LoginPage({
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function demo(role: Role) {
-    setDemoBusy(role);
-    setError("");
-    try {
-      const resp = await demoLogin(role);
-      onLogin(resp.role);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setDemoBusy(null);
     }
   }
 
@@ -87,23 +66,10 @@ export default function LoginPage({
       </form>
 
       {demoAllowed && (
-        <>
-          <p className="mt-8 text-sm text-slate-600">{fa.login.subtitle}</p>
-          <div className="mt-3 grid gap-3">
-            {ROLES.map(({ role, label }) => (
-              <button
-                key={role}
-                onClick={() => demo(role)}
-                disabled={demoBusy !== null}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-start text-sm font-semibold hover:border-sky-500 hover:bg-sky-50 disabled:opacity-50"
-              >
-                {label}
-                <span className="ms-2 text-xs font-normal text-slate-400">{role}</span>
-              </button>
-            ))}
-          </div>
-          <p className="mt-4 text-xs text-slate-400">{fa.login.note}</p>
-        </>
+        <div className="mt-8 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-900">
+          <p className="font-semibold">{fa.login.demoAccountsTitle}</p>
+          <p>{fa.login.demoAccountsList}</p>
+        </div>
       )}
     </section>
   );

@@ -5,15 +5,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  confirmDocument,
   consoleApi,
   createUser,
   getMeta,
+  getRole,
+  listKbDocuments,
   listUsers,
+  previewDocument,
   resetPassword,
-  setAuth,
   updateUser,
   type AuditRow,
   type F2Inspection,
+  type KbDocument,
+  type KbPreview,
   type LlmPayload,
   type Meta,
   type RetrievalTrace,
@@ -21,14 +26,14 @@ import {
 } from "../shared/api/client";
 
 const TABS = [
+  "kb",
+  "users",
   "data",
   "time",
   "f1",
   "f2",
   "llm",
   "eval",
-  "roles",
-  "users",
   "audit",
   "flags",
 ] as const;
@@ -36,16 +41,16 @@ const TABS = [
 type Tab = (typeof TABS)[number];
 
 const TAB_LABELS: Record<Tab, string> = {
-  data: "1 · Scenarios & data",
-  time: "2 · Time travel",
-  f1: "3 · F1 inspector",
-  f2: "4 · F2 inspector",
-  llm: "5 · LLM payloads",
-  eval: "6 · Eval runner",
-  roles: "7 · Role switcher",
-  users: "8 · User admin (FR-AUTH-07)",
-  audit: "9 · Audit viewer",
-  flags: "10 · Feature flags",
+  data: "۳ · Scenarios & data",
+  time: "۴ · Time travel",
+  f1: "۵ · F1 inspector",
+  f2: "۶ · F2 inspector",
+  llm: "۷ · LLM payloads",
+  eval: "۸ · Eval runner",
+  kb: "۱ · پایگاه دانش (KB upload)",
+  users: "۲ · User admin (FR-AUTH-07)",
+  audit: "۹ · Audit viewer",
+  flags: "۱۰ · Feature flags",
 };
 
 const PERSONAS = [
@@ -65,11 +70,20 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Btn({ label, onClick }: { label: string; onClick: () => void }) {
+function Btn({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       onClick={onClick}
-      className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+      disabled={disabled}
+      className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
     >
       {label}
     </button>
@@ -77,7 +91,7 @@ function Btn({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 export default function ConsolePage() {
-  const [tab, setTab] = useState<Tab>("data");
+  const [tab, setTab] = useState<Tab>("kb");
   const [meta, setMeta] = useState<Meta | null>(null);
   const [log, setLog] = useState<string[]>([]);
 
@@ -160,7 +174,7 @@ export default function ConsolePage() {
 
         {tab === "eval" && <EvalRunner />}
 
-        {tab === "roles" && <RoleSwitcher say={say} />}
+        {tab === "kb" && <KnowledgeBase say={say} />}
 
         {tab === "users" && <UsersAdmin say={say} />}
 
@@ -304,27 +318,128 @@ function EvalRunner() {
   );
 }
 
-function RoleSwitcher({ say }: { say: (line: string) => void }) {
-  const roles: Role[] = ["employee", "manager", "hr", "ceo"];
+function KnowledgeBase({ say }: { say: (line: string) => void }) {
+  const role = getRole();
+  const allowed = role === "hr" || role === "ceo";
+  const [category, setCategory] = useState("company_policy");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<KbPreview | null>(null);
+  const [docs, setDocs] = useState<KbDocument[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const refreshDocs = () =>
+    listKbDocuments().then((r) => setDocs(r.documents)).catch((err) => say(`list failed: ${String(err)}`));
+  useEffect(() => {
+    if (allowed) refreshDocs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowed]);
+
+  if (!allowed) {
+    return (
+      <Section title="Knowledge base — HR/CEO only">
+        <p className="text-xs text-slate-500">
+          KB upload is restricted to HR and CEO roles (switch role in the Users tab or log in as
+          منابع انسانی / مدیرعامل).
+        </p>
+      </Section>
+    );
+  }
+
   return (
-    <Section title="Role switcher — impersonate a demo role (sets the console JWT)">
-      <div className="flex flex-wrap gap-2">
-        {roles.map((r) => (
-          <Btn
-            key={r}
-            label={r}
-            onClick={() =>
-              consoleApi
-                .impersonate(r)
-                .then((res) => {
-                  setAuth(res.token, res.role);
-                  say(`switched to ${r} (${res.pid.slice(0, 10)}…)`);
-                })
-                .catch((err) => say(`impersonate ${r} failed: ${String(err)}`))
+    <Section title="پایگاه دانش — آپلود سند (PDF/DOCX) با بازبینی متن پیش از ثبت">
+      <div className="flex flex-wrap items-end gap-2">
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="rounded border border-slate-300 px-2 py-1 text-xs"
+        >
+          <option value="company_policy">آیین‌نامه‌های شرکت</option>
+          <option value="labor_ministry">قوانین وزارت کار</option>
+        </select>
+        <input
+          type="file"
+          accept=".pdf,.docx"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          className="text-xs"
+        />
+        <Btn
+          label="استخراج متن (پیش‌نمایش)"
+          disabled={!file || busy}
+          onClick={async () => {
+            if (!file) return;
+            setBusy(true);
+            try {
+              const p = await previewDocument(file, category);
+              setPreview(p);
+              say(`preview ok: ${p.doc_id}@${p.version}, ${p.clause_count} clauses`);
+            } catch (err) {
+              say(`preview failed: ${String(err)}`);
+              setPreview(null);
+            } finally {
+              setBusy(false);
             }
-          />
-        ))}
+          }}
+        />
+        <Btn label="refresh docs" onClick={refreshDocs} />
       </div>
+
+      {preview && (
+        <div className="mt-3 rounded border border-amber-200 bg-amber-50 p-3">
+          <p className="text-xs font-semibold text-amber-900">
+            متن استخراج‌شده — بازبینی کنید، سپس ثبت کنید ({preview.doc_id}@{preview.version} ·{" "}
+            {preview.clause_count} بند/صفحه)
+          </p>
+          <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-white p-2 text-[11px] leading-5">
+            {preview.text_preview}
+          </pre>
+          <div className="mt-2 flex gap-2">
+            <Btn
+              label="تأیید و ثبت در پایگاه دانش"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const r = await confirmDocument(preview.draft_id);
+                  say(`ingested ${r.doc_id}@${r.version} (${r.clauses} clauses)`);
+                  setPreview(null);
+                  setFile(null);
+                  refreshDocs();
+                } catch (err) {
+                  say(`confirm failed: ${String(err)}`);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+            <Btn label="انصراف" onClick={() => setPreview(null)} />
+          </div>
+        </div>
+      )}
+
+      {docs && (
+        <table className="mt-3 w-full text-xs">
+          <thead>
+            <tr className="text-left text-slate-500">
+              <th>doc</th>
+              <th>version</th>
+              <th>status</th>
+              <th>category</th>
+              <th>effective</th>
+            </tr>
+          </thead>
+          <tbody>
+            {docs.map((d) => (
+              <tr key={`${d.doc_id}@${d.version}`} className="border-t border-slate-100">
+                <td>{d.doc_id}</td>
+                <td>{d.version}</td>
+                <td>{d.status}</td>
+                <td>{d.category}</td>
+                <td>{d.effective_date}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </Section>
   );
 }

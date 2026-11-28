@@ -9,6 +9,7 @@ kept for audit; retrieval uses the active version only).
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 from sqlalchemy import select
@@ -30,45 +31,39 @@ def _doc_type_for(doc_id: str) -> str:
     return suffix if suffix in {"leave", "insurance", "benefits", "labor"} else "other"
 
 
-def ingest_version(
-    path: str | Path,
+def ingest_parsed(
     engine: Engine,
+    doc_id: str,
+    title: str,
+    version: str,
+    effective_date: date,
+    category: str,
+    clauses: list,
     embedder: EmbeddingProvider,
     mark_superseded: bool = True,
-    category: str | None = None,
+    source_sha256: str | None = None,
     uploaded_by: str | None = None,
-) -> ParsedPolicyDoc:
-    """Ingest one policy docx version. Returns the parsed doc.
+) -> None:
+    """Store one parsed document version (shared by docx and PDF flows).
 
-    With mark_superseded=True, other versions of the same doc_id become
-    `superseded` (FR-03) and this version becomes the single active one.
+    FR-KB-02: identical content (same sha256) under a NEW (doc, version) is a
+    duplicate -> ValueError (API maps to 409); re-ingesting the SAME doc/version
+    stays idempotent. With mark_superseded=True older versions become superseded.
     """
-    parsed = parse_policy_docx(path)
-
-    # FR-KB-02: identical content (same sha256) is a duplicate -> ValueError
-    # (the API maps it to 409); no duplicate version row.
-    import hashlib
-
-    sha = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    sha = source_sha256
     with Session(engine) as session:
-        same_content = session.execute(
-            select(Document.doc_id, Document.version).where(Document.source_sha256 == sha)
-        ).first()
-        # FR-KB-02: block only NEW (doc, version) rows with copied content;
-        # re-ingesting the SAME doc/version stays idempotent (dev/demo flows).
-        if same_content is not None and (same_content[0], same_content[1]) != (
-            parsed.doc_id,
-            parsed.version,
-        ):
-            raise ValueError(
-                f"duplicate content: already ingested as {same_content[0]}@{same_content[1]}"
-            )
+        if sha:
+            same_content = session.execute(
+                select(Document.doc_id, Document.version).where(Document.source_sha256 == sha)
+            ).first()
+            if same_content is not None and (same_content[0], same_content[1]) != (doc_id, version):
+                raise ValueError(
+                    f"duplicate content: already ingested as {same_content[0]}@{same_content[1]}"
+                )
         if mark_superseded:
             others = (
                 session.execute(
-                    select(Document).where(
-                        Document.doc_id == parsed.doc_id, Document.version != parsed.version
-                    )
+                    select(Document).where(Document.doc_id == doc_id, Document.version != version)
                 )
                 .scalars()
                 .all()
@@ -76,14 +71,14 @@ def ingest_version(
             for doc in others:
                 doc.status = "superseded"
 
-        document = session.get(Document, (parsed.doc_id, parsed.version))
+        document = session.get(Document, (doc_id, version))
         if document is None:
             document = Document(
-                doc_id=parsed.doc_id,
-                version=parsed.version,
-                title=parsed.title,
-                doc_type=_doc_type_for(parsed.doc_id),
-                effective_date=parsed.effective_date,
+                doc_id=doc_id,
+                version=version,
+                title=title,
+                doc_type=_doc_type_for(doc_id),
+                effective_date=effective_date,
                 status="active",
                 source_sha256=sha,
                 uploaded_by=uploaded_by,
@@ -91,23 +86,24 @@ def ingest_version(
             session.add(document)
         else:
             document.status = "active"
-            document.title = parsed.title
-            document.effective_date = parsed.effective_date
-            document.source_sha256 = sha
+            document.title = title
+            document.effective_date = effective_date
+            if sha:
+                document.source_sha256 = sha
             document.uploaded_by = uploaded_by
 
         # clause chunks for THIS version (idempotent re-ingest)
-        texts = [normalize_fa(c.text) for c in parsed.clauses]
+        texts = [normalize_fa(c.text) for c in clauses]
         vectors = embedder.embed_passages(texts)
-        for clause, normalized, vector in zip(parsed.clauses, texts, vectors, strict=False):
-            cid = chunk_id_for(parsed.doc_id, parsed.version, clause.clause_no)
+        for clause, normalized, vector in zip(clauses, texts, vectors, strict=False):
+            cid = chunk_id_for(doc_id, version, clause.clause_no)
             chunk = session.get(Chunk, cid)
             embed_model = getattr(embedder, "model", None) or "unknown"
             if chunk is None:
                 chunk = Chunk(
                     chunk_id=cid,
-                    doc_id=parsed.doc_id,
-                    version=parsed.version,
+                    doc_id=doc_id,
+                    version=version,
                     clause_no=clause.clause_no,
                     text=clause.text,
                     text_normalized=normalized,
@@ -123,6 +119,38 @@ def ingest_version(
                 chunk.token_count = len(normalized.split())
                 chunk.embed_model = str(embed_model)
         session.commit()
+
+
+def ingest_version(
+    path: str | Path,
+    engine: Engine,
+    embedder: EmbeddingProvider,
+    mark_superseded: bool = True,
+    category: str | None = None,
+    uploaded_by: str | None = None,
+) -> ParsedPolicyDoc:
+    """Ingest one policy docx version. Returns the parsed doc.
+
+    With mark_superseded=True, other versions of the same doc_id become
+    `superseded` (FR-03) and this version becomes the single active one.
+    """
+    import hashlib
+
+    parsed = parse_policy_docx(path)
+    sha = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    ingest_parsed(
+        engine,
+        doc_id=parsed.doc_id,
+        title=parsed.title,
+        version=parsed.version,
+        effective_date=parsed.effective_date,
+        category=category or parsed.category,
+        clauses=parsed.clauses,
+        embedder=embedder,
+        mark_superseded=mark_superseded,
+        source_sha256=sha,
+        uploaded_by=uploaded_by,
+    )
     return parsed
 
 

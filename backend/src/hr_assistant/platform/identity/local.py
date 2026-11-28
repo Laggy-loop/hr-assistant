@@ -164,3 +164,47 @@ class LocalIdentityProvider:
                 }
                 for u in rows
             ]
+
+
+# --- demo test accounts (v0.2.3): replace the demo role BUTTONS ------------------
+
+DEMO_ACCOUNTS: tuple[tuple[str, str, str], ...] = (
+    # (username, internal person id, role) — password for all: "تست"
+    ("کاربر", "intro", "employee"),
+    ("مدیر", "mgr", "manager"),
+    ("منابع انسانی", "hr", "hr"),
+    ("مدیرعامل", "ceo", "ceo"),
+)
+
+
+def seed_demo_users(engine: Engine) -> int:
+    """Idempotently create the Persian demo accounts (dev/test/demo envs only).
+
+    The accounts map onto the seeded synthetic persons so RBAC/team scoping
+    behaves exactly like the demo roles did."""
+    from hr_assistant.core.ids import pseudonymize
+
+    created = 0
+    with Session(engine) as s:
+        for username, internal, role in DEMO_ACCOUNTS:
+            existing = s.execute(
+                select(AppUser.user_id).where(AppUser.username == username)
+            ).scalar_one_or_none()
+            if existing:
+                continue
+            pid = pseudonymize(internal)
+            if s.get(Person, pid) is None:
+                continue  # people not seeded yet — /dev/seed will retry later
+            s.add(
+                AppUser(
+                    user_id=new_user_id(),
+                    username=username,
+                    password_hash=hash_password("تست"),
+                    pid=pid,
+                    role=role,
+                    is_active=True,
+                )
+            )
+            created += 1
+        s.commit()
+    return created
