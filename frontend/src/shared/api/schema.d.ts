@@ -128,13 +128,32 @@ export interface paths {
   };
   "/api/v1/qa/documents": {
     /**
+     * List Documents
+     * @description Knowledge-base inventory (v0.2.3, admin console): HR | CEO only.
+     */
+    get: operations["list_documents_api_v1_qa_documents_get"];
+    /**
      * Upload Document
-     * @description HR uploads a policy or ministry docx version (FR-03): parse -> ingest -> supersede.
-     *
-     * `category` selects the knowledge-base bucket the citation will name:
-     * company_policy (default) or labor_ministry (قوانین وزارت کار).
+     * @description Direct .docx upload without the review round-trip (kept for tests and
+     * scripted ingestion). HR | CEO only (v0.2.3: CEO included).
      */
     post: operations["upload_document_api_v1_qa_documents_post"];
+  };
+  "/api/v1/qa/documents/confirm": {
+    /**
+     * Confirm Document
+     * @description Commit a REVIEWED draft into the knowledge base (v0.2.3, HR | CEO only).
+     */
+    post: operations["confirm_document_api_v1_qa_documents_confirm_post"];
+  };
+  "/api/v1/qa/documents/preview": {
+    /**
+     * Preview Document
+     * @description Review-before-register (v0.2.3): parse .docx/.pdf, store a DRAFT, return
+     * the extracted text for review. Nothing enters the knowledge base until
+     * POST /documents/confirm — HR | CEO only.
+     */
+    post: operations["preview_document_api_v1_qa_documents_preview_post"];
   };
   "/api/v1/qa/golden": {
     /** List Golden */
@@ -222,6 +241,11 @@ export interface components {
       status: "answered" | "unknown" | "escalated";
       /** Text Fa */
       text_fa: string;
+    };
+    /** Body_preview_document_api_v1_qa_documents_preview_post */
+    Body_preview_document_api_v1_qa_documents_preview_post: {
+      /** File */
+      file: string;
     };
     /** Body_upload_document_api_v1_qa_documents_post */
     Body_upload_document_api_v1_qa_documents_post: {
@@ -932,11 +956,36 @@ export interface operations {
     };
   };
   /**
+   * List Documents
+   * @description Knowledge-base inventory (v0.2.3, admin console): HR | CEO only.
+   */
+  list_documents_api_v1_qa_documents_get: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
    * Upload Document
-   * @description HR uploads a policy or ministry docx version (FR-03): parse -> ingest -> supersede.
-   *
-   * `category` selects the knowledge-base bucket the citation will name:
-   * company_policy (default) or labor_ministry (قوانین وزارت کار).
+   * @description Direct .docx upload without the review round-trip (kept for tests and
+   * scripted ingestion). HR | CEO only (v0.2.3: CEO included).
    */
   upload_document_api_v1_qa_documents_post: {
     parameters: {
@@ -950,6 +999,81 @@ export interface operations {
     requestBody: {
       content: {
         "multipart/form-data": components["schemas"]["Body_upload_document_api_v1_qa_documents_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Confirm Document
+   * @description Commit a REVIEWED draft into the knowledge base (v0.2.3, HR | CEO only).
+   */
+  confirm_document_api_v1_qa_documents_confirm_post: {
+    parameters: {
+      header?: {
+        authorization?: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          [key: string]: unknown;
+        };
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Preview Document
+   * @description Review-before-register (v0.2.3): parse .docx/.pdf, store a DRAFT, return
+   * the extracted text for review. Nothing enters the knowledge base until
+   * POST /documents/confirm — HR | CEO only.
+   */
+  preview_document_api_v1_qa_documents_preview_post: {
+    parameters: {
+      query?: {
+        category?: string;
+        doc_id?: string | null;
+        version?: string | null;
+        title?: string | null;
+        effective_date?: string | null;
+      };
+      header?: {
+        authorization?: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_preview_document_api_v1_qa_documents_preview_post"];
       };
     };
     responses: {

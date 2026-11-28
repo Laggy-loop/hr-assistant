@@ -2,6 +2,17 @@
 # Versions: SemVer 0.y.z until the first stable release; VERSION file is the
 # single source of truth (synced to backend/pyproject.toml + frontend/package.json).
 
+## [0.2.3-alpha] — 2026-11-28 (admin console + KB PDF upload with review)
+
+### Added
+- Demo test accounts (کاربر/مدیر/منابع انسانی/مدیرعامل, password تست) seeded
+  idempotently in dev/test/demo; login page is the credentials form only
+- «کنسول مدیریت» as a role-gated header button (manager | HR | CEO); Role
+  Switcher tab removed from the console
+- Knowledge-base PDF upload (pypdf, per-page chunks) with the mandatory
+  review-before-register flow: preview stores a draft + shows the extracted
+  text, confirm registers it; KB endpoints are HR/CEO-only; docs inventory
+
 ## [0.2.2-alpha] — 2026-11-27 (SRS v0.2.2: M6.1–M6.5)
 
 ### Added

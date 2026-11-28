@@ -21,10 +21,13 @@ router = APIRouter(prefix="/dev", tags=["dev"])
 def dev_seed() -> dict:
     from hr_assistant.features.qa.adapters.golden_repo import seed_golden_items
     from hr_assistant.platform.db.seed import seed
+    from hr_assistant.platform.identity.local import seed_demo_users
 
     n = seed()
-    golden = seed_golden_items(get_engine(), Path(__file__).parents[3] / "eval" / "golden_f1.jsonl")
-    return {"seeded_people": n, "golden_items": golden}
+    engine = get_engine()
+    golden = seed_golden_items(engine, Path(__file__).parents[3] / "eval" / "golden_f1.jsonl")
+    demo_users = seed_demo_users(engine)
+    return {"seeded_people": n, "golden_items": golden, "demo_users_created": demo_users}
 
 
 @router.post("/reset")

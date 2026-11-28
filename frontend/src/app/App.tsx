@@ -51,11 +51,14 @@ export default function App() {
 
   // Feature registry (§2.1 mirror): only enabled features get a nav entry.
   const chatEnabled = meta?.enabled_features.includes("qa") ?? false;
+  // v0.2.3: the admin console is a role-gated header button (manager|hr|ceo);
+  // the route itself stays dev-env-gated so pilot never mounts it.
   const consoleAllowed = meta ? DEV_ENVS.has(meta.env) : false;
+  const consoleVisible = consoleAllowed && authReady && ["manager", "hr", "ceo"].includes(role ?? "");
 
   const routes: Route[] = [];
   if (chatEnabled) routes.push({ path: "/", render: () => <ChatPage /> });
-  if (consoleAllowed) routes.push({ path: "/console", render: () => <ConsolePage /> });
+  if (consoleVisible) routes.push({ path: "/console", render: () => <ConsolePage /> });
   const current = routes.find((r) => r.path === route) ?? routes[0];
 
   function navigate(path: string) {
@@ -77,18 +80,23 @@ export default function App() {
                 {fa.shell.navChat}
               </button>
             )}
-            {consoleAllowed && (
-              <button
-                onClick={() => navigate("/console")}
-                className={`rounded-md px-2 py-1 ${route === "/console" ? "bg-sky-50 text-sky-700" : "text-slate-600 hover:text-slate-900"}`}
-              >
-                {fa.shell.navConsole}
-              </button>
-            )}
+
           </nav>
         </div>
         <div className="flex items-center gap-4">
           <LlmStatusDot />
+          {authReady && role && ["manager", "hr", "ceo"].includes(role) && (
+            <button
+              onClick={() => navigate("/console")}
+              className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${
+                route === "/console"
+                  ? "border-sky-500 bg-sky-50 text-sky-700"
+                  : "border-slate-300 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {fa.shell.navConsole}
+            </button>
+          )}
           {authReady && role && (
             <>
               <span className="text-xs text-slate-500">

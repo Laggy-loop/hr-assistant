@@ -44,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # FR-AUTH-05 / AT-AUTH-04: refuse to start `pilot` with the dev JWT secret.
     from fastapi import Depends
 
+    from hr_assistant.core.settings import DEMO_LOGIN_ENVS
     from hr_assistant.platform.auth import ensure_jwt_secret_for_env, get_auth_user
 
     ensure_jwt_secret_for_env(settings.environment, settings.jwt_secret)
@@ -110,6 +111,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.checkpointer = get_postgres_checkpointer()
         except Exception:  # noqa: BLE001
             app.state.checkpointer = None
+
+        # v0.2.3: seed the Persian demo accounts (username/password test
+        # accounts instead of demo role buttons) wherever the demo short-cuts
+        # are allowed — never in pilot. People must exist first (dev DB / CI).
+        if settings.environment in DEMO_LOGIN_ENVS:
+            try:
+                from hr_assistant.platform.db.session import get_engine as _eng
+                from hr_assistant.platform.identity.local import seed_demo_users
+
+                seed_demo_users(_eng())
+            except Exception:  # noqa: BLE001 - no DB (contract tests): skip
+                pass
 
         _run_probe()
 

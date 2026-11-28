@@ -352,6 +352,54 @@ export async function listGolden(kind?: string): Promise<{ items: GoldenItem[] }
   return get(`/api/v1/qa/golden${kind ? `?kind=${kind}` : ""}`);
 }
 
+// --- knowledge base (v0.2.3: HR/CEO, review-before-register) -----------------
+
+export type KbDocument = {
+  doc_id: string;
+  version: string;
+  title: string;
+  category: string;
+  status: string;
+  effective_date: string;
+  uploaded_by: string | null;
+};
+
+export type KbPreview = {
+  draft_id: string;
+  doc_id: string;
+  version: string;
+  title: string;
+  category: string;
+  effective_date: string;
+  clause_count: number;
+  text_preview: string;
+};
+
+export async function previewDocument(
+  file: File,
+  category: string,
+): Promise<KbPreview> {
+  const form = new FormData();
+  form.append("file", file);
+  const resp = await fetch(
+    `${API_BASE}/api/v1/qa/documents/preview?category=${encodeURIComponent(category)}`,
+    { method: "POST", headers: { ...authHeaders() }, body: form },
+  );
+  return parse<KbPreview>(resp);
+}
+
+export async function confirmDocument(draftId: string): Promise<{
+  doc_id: string;
+  version: string;
+  clauses: number;
+}> {
+  return post("/api/v1/qa/documents/confirm", { draft_id: draftId });
+}
+
+export async function listKbDocuments(): Promise<{ documents: KbDocument[] }> {
+  return get("/api/v1/qa/documents");
+}
+
 export const consoleApi = {
   seed: () => post<{ seeded_people: number }>("/dev/seed"),
   reset: () => post<{ reset: boolean; seeded_people: number }>("/dev/reset"),
