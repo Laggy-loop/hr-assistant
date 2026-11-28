@@ -105,13 +105,24 @@ def migrated_engine():
 
 
 @pytest.fixture(scope="module")
-def client(migrated_engine):
-    seed(migrated_engine)
+def corpus(tmp_path_factory) -> Path:
+    from data.synthetic.generate import DEFAULT_OUT, generate
+
+    if (DEFAULT_OUT / "policies").exists():
+        return DEFAULT_OUT
+    out = tmp_path_factory.mktemp("corpus")
+    generate(out_dir=out)
+    return Path(out)
+
+
+@pytest.fixture(scope="module")
+def client(migrated_engine, corpus):
+    seed(migrated_engine, corpus / "people.json")
     seed_demo_users(migrated_engine)
     from hr_assistant.api.app import create_app
 
     app = create_app()
-    return TestClient(app), migrated_engine
+    return TestClient(app), migrated_engine, corpus
 
 
 def _token(role: str) -> str:
@@ -126,10 +137,8 @@ def _auth(role: str) -> dict:
 
 
 def test_at_kb_01_preview_then_confirm_flow(client) -> None:
-    client_http, engine = client
-    docx_path = ROOT / "data" / "synthetic" / "generated" / "policies" / "doc-leave-v2.docx"
-    if not docx_path.exists():
-        pytest.skip("corpus not generated")
+    client_http, engine, corpus = client
+    docx_path = corpus / "policies" / "doc-leave-v2.docx"
     with open(docx_path, "rb") as fh:
         preview = client_http.post(
             "/api/v1/qa/documents/preview?category=company_policy",
@@ -165,7 +174,7 @@ def test_at_kb_01_preview_then_confirm_flow(client) -> None:
 
 
 def test_at_kb_02_pdf_parsed_per_page(client) -> None:
-    client_http, _engine = client
+    client_http, _engine, _corpus = client
     preview = client_http.post(
         "/api/v1/qa/documents/preview?category=company_policy&doc_id=kb-test-pdf&version=v1",
         files={"file": ("kb-test-v1.pdf", MINIMAL_PDF, "application/pdf")},
@@ -183,13 +192,13 @@ def test_at_kb_02_pdf_parsed_per_page(client) -> None:
 
 
 def test_at_kb_03_manager_forbidden_on_kb(client) -> None:
-    client_http, _engine = client
+    client_http, _engine, _corpus = client
     assert client_http.get("/api/v1/qa/documents", headers=_auth("manager")).status_code == 403
     assert client_http.get("/api/v1/qa/documents", headers=_auth("employee")).status_code == 403
 
 
 def test_kb_docs_list(client) -> None:
-    client_http, _engine = client
+    client_http, _engine, _corpus = client
     hr = client_http.get("/api/v1/qa/documents", headers=_auth("hr"))
     assert hr.status_code == 200
     docs = hr.json()["documents"]
@@ -200,7 +209,7 @@ def test_kb_docs_list(client) -> None:
 
 
 def test_demo_accounts_exist_and_log_in(client) -> None:
-    client_http, engine = client
+    client_http, engine, _corpus = client
     with Session(engine) as s:
         names = {
             u.username for u in s.execute(__import__("sqlalchemy").select(AppUser)).scalars().all()
@@ -218,7 +227,7 @@ def test_demo_accounts_exist_and_log_in(client) -> None:
 
 
 def test_unique_usernames_have_ids(client) -> None:
-    client_http, engine = client
+    client_http, engine, _corpus = client
     with Session(engine) as s:
         rows = s.execute(__import__("sqlalchemy").select(AppUser.user_id)).scalars().all()
     assert all(uid.startswith("u-") for uid in rows)
