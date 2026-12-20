@@ -144,14 +144,15 @@ test.describe.serial("AT-DEMO-01 — end-to-end (synthetic data only)", () => {
     const notice = page.getByTestId("notice-modal");
     await expect(notice).toBeVisible();
     await expect(notice.getByTestId("notice-title")).not.toBeEmpty();
-    expect(await notice.getByTestId("notice-categories").locator("li").count()).toBeGreaterThan(0);
+    // web-first assertions retry: lists arrive asynchronously, slower on a CI runner
+    await expect(notice.getByTestId("notice-categories").locator("li").first()).toBeVisible();
     await notice.getByTestId("notice-ack").click();
     await expect(notice).toBeHidden();
 
     // AT-NOTICE-02: "my data categories" — about the caller, never alert content
     await page.getByTestId("nav-my-data").click();
     await expect(page.getByTestId("my-data-heading")).toBeVisible();
-    expect(await page.getByTestId("my-data-category").count()).toBeGreaterThan(0);
+    await expect(page.getByTestId("my-data-category").first()).toBeVisible();
     await expect(page.getByTestId("alerts-heading")).toHaveCount(0);
 
     // employees have no alerts entry, and the route itself falls back to chat
@@ -265,7 +266,7 @@ test.describe.serial("AT-DEMO-01 — end-to-end (synthetic data only)", () => {
     expect(explanation).toMatch(/۱۴۰۵\/[۰-۹]{1,2}\/[۰-۹]{1,2}/);
     await talkCard.getByTestId("alert-expand").click();
     await expect(talkCard.getByTestId("alert-evidence")).toBeVisible();
-    expect(await talkCard.getByTestId("alert-evidence-item").count()).toBeGreaterThan(0);
+    await expect(talkCard.getByTestId("alert-evidence-item").first()).toBeVisible();
     await expect(talkCard.getByTestId("alert-evidence-item").first()).toContainText("خط مبنا");
 
     // (5) the stable persona produces no alert at all
