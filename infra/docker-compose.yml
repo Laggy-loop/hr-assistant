@@ -46,6 +46,11 @@ services:
     volumes:
       # Reuse the host's downloaded e5 model cache (query embeddings run in-container).
       - ../.cache:/app/.cache
+      # Read-only demo inputs (M7): the synthetic generator's output and the
+      # golden seed, so /dev/seed, /dev/reset and POST /alerts/recompute work
+      # in-container. Generate first: python -m data.synthetic.generate
+      - ../data/synthetic:/app/data/synthetic:ro
+      - ../eval/golden_f1.jsonl:/app/eval/golden_f1.jsonl:ro
     ports:
       - "8000:8000"
     depends_on:
