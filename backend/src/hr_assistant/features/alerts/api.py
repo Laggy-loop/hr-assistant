@@ -24,15 +24,31 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from hr_assistant.core.errors import ForbiddenError
+from hr_assistant.core.settings import REPO_ROOT
 from hr_assistant.features.alerts.service import RecomputeResult, recompute_alerts
 from hr_assistant.platform.audit import audit as write_audit
 from hr_assistant.platform.auth import AuthUser, get_auth_user, manager_team_pids
-from hr_assistant.platform.db.models import Alert, AlertFeedback
+from hr_assistant.platform.db.models import Alert, AlertFeedback, PersonIdentity
 from hr_assistant.platform.db.models import SignalEvent as SignalEventRow
 from hr_assistant.platform.db.session import get_engine
 from hr_assistant.platform.llm.adapter import get_llm_adapter
 
 router = APIRouter(tags=["alerts"])
+
+
+def _display_names(s: Session, rows: list[Alert], user: AuthUser) -> dict[str, str]:
+    """Who each alert is about, for the roles that may see alert DETAILS
+    (BUILD-SPEC §2: manager own team, HR all). The CEO sees every alert but
+    the granularity of CEO alert details is an open decision (QUESTIONS.md
+    Q7), so names are withheld there until it is decided."""
+    if user.role == "ceo":
+        return {}
+    identities = s.execute(
+        select(PersonIdentity.pid, PersonIdentity.display_name).where(
+            PersonIdentity.pid.in_([r.pid for r in rows])
+        )
+    ).all()
+    return {pid: name for pid, name in identities}
 
 
 def _visible_alerts(s: Session, user: AuthUser, engine: Engine) -> list[Alert]:
@@ -61,10 +77,12 @@ def list_alerts(
 ) -> dict:
     with Session(engine) as s:
         rows = _visible_alerts(s, user, engine)
+        names = _display_names(s, rows, user)
         payload = [
             {
                 "alert_id": r.alert_id,
                 "pid": r.pid,
+                "display_name": names.get(r.pid),
                 "tier": r.tier,
                 "status": r.status,
                 "signals": [e["signal"] for e in r.evidence],
@@ -102,6 +120,7 @@ def get_alert(
             .scalars()
             .all()
         )
+        names = _display_names(s, [alert], user)
         write_audit(
             s, actor_pid=user.pid, action="alert.read", object_type="alert", object_id=alert_id
         )
@@ -109,6 +128,7 @@ def get_alert(
         return {
             "alert_id": alert.alert_id,
             "pid": alert.pid,
+            "display_name": names.get(alert.pid),
             "tier": alert.tier,
             "status": alert.status,
             "evidence": alert.evidence,
@@ -216,8 +236,12 @@ async def upload_minutes(
     tmp.write_bytes(await file.read())
     import os
 
+    # Resolved from the repo root, never the working directory (the api
+    # container's CWD is /app/backend; the data is mounted under /app/data).
     people_path = Path(
-        os.environ.get("MINUTES_ROSTER_PATH", "data/synthetic/generated/people.json")
+        os.environ.get(
+            "MINUTES_ROSTER_PATH", REPO_ROOT / "data" / "synthetic" / "generated" / "people.json"
+        )
     )
     if not people_path.exists():
         raise HTTPException(status_code=503, detail={"title": "generate synthetic data first"})
