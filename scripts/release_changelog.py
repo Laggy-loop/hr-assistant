@@ -21,20 +21,22 @@ def main() -> int:
         return 2
     version = sys.argv[1]
     text = CHANGELOG.read_text(encoding="utf-8")
-    if UNRELEASED not in text:
+    start = text.find(UNRELEASED)
+    if start == -1:
         print("CHANGELOG.md has no '## [Unreleased]' section", file=sys.stderr)
         return 1
-    body = text.split(UNRELEASED, 1)[1]
-    if "[Unreleased]" in body or not body.strip():
+    rest = text[start + len(UNRELEASED) :]
+    # the section ends at the next version heading; a second Unreleased heading
+    # anywhere below would make the file ambiguous
+    section, _, below = rest.partition("\n## ")
+    if not section.strip() or UNRELEASED in below:
         print(
             "'## [Unreleased]' is empty or duplicated - nothing to release",
             file=sys.stderr,
         )
         return 1
     heading = f"{UNRELEASED}\n\n## [{version}] — {date.today().isoformat()}"
-    CHANGELOG.write_text(
-        text.replace(UNRELEASED, heading, 1), encoding="utf-8", newline="\n"
-    )
+    CHANGELOG.write_text(text[:start] + heading + rest, encoding="utf-8", newline="\n")
     print(f"CHANGELOG: Unreleased -> [{version}]")
     return 0
 

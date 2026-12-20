@@ -91,6 +91,13 @@
   views (login, notice modal, data categories, alerts view)
 - Windows automated setup (scripts/windows-setup.ps1, PS 5.1-safe) + Persian guide
   (docs/GETTING-STARTED-fa.md)
+- PLATFORM-STANDARDS adoption: standard repo layout (`backend/src/hr_assistant/` with
+  core/platform/features layers), feature registry + flags + `/api/v1/meta`, guarded
+  `/dev/*` routes (AT-ENV-01), injectable `Clock`, fake LLM provider with payload
+  recorder, problem-details errors.
+- Repo tooling: pre-commit (ruff + gitleaks + mypy + import-linter + version/synthetic
+  guards), CI workflow, VERSION/CHANGELOG sync script, OpenAPI snapshot script,
+  `make lint/typecheck/format/test-unit/test-integration/test-contract/seed/reset`.
 
 ## [0.1.2-alpha] — 2026-11-21 (frontend serving patch)
 
@@ -142,17 +149,6 @@
 - make dev-host: postgres+frontend in compose, FastAPI on the HOST - the
   e5 embedding model cannot load reliably inside the 2GB-capped WSL VM on
   memory-constrained machines; host mode keeps the demo usable and fast.
-
-## [Unreleased]
-
-### Added
-- PLATFORM-STANDARDS adoption: standard repo layout (`backend/src/hr_assistant/` with
-  core/platform/features layers), feature registry + flags + `/api/v1/meta`, guarded
-  `/dev/*` routes (AT-ENV-01), injectable `Clock`, fake LLM provider with payload
-  recorder, problem-details errors.
-- Repo tooling: pre-commit (ruff + gitleaks + mypy + import-linter + version/synthetic
-  guards), CI workflow, VERSION/CHANGELOG sync script, OpenAPI snapshot script,
-  `make lint/typecheck/format/test-unit/test-integration/test-contract/seed/reset`.
 
 ## [0.1.0-alpha] — 2026-11-20 ("Alpha test 0.1")
 
