@@ -7,6 +7,7 @@ and a Persian title from core/i18n/fa.py - never a bare 500.
 from __future__ import annotations
 
 from hr_assistant.core.errors import AppError
+from hr_assistant.core.i18n.fa import MESSAGES_FA
 
 
 class LLMAuthError(AppError):
@@ -63,3 +64,14 @@ class LLMNotConfigured(AppError):
     code = "llm_not_configured"
     title = "مدل زبانی پیکربندی نشده است"
     status = 503
+
+
+class LLMPrivacyViolation(AppError):
+    """A registered display name would reach the provider (AGENTS.md hard rule 6).
+
+    Not a provider failure: the provider was never contacted. The request cannot
+    be answered safely as asked, hence 422 instead of the 502/503/504 family."""
+
+    code = "llm_privacy_violation"
+    title = MESSAGES_FA["privacy_violation_title_fa"]
+    status = 422

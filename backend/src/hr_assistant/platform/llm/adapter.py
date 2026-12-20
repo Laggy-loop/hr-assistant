@@ -27,6 +27,8 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from sqlalchemy.engine import Engine
+
 from hr_assistant.platform.llm.parsing import parse_structured
 from hr_assistant.platform.llm.providers.fake import FakeProvider
 from hr_assistant.platform.llm.settings import LLMSettings
@@ -42,6 +44,8 @@ __all__ = [
     "parse_structured",
     "probe_llm",
     "list_models",
+    "register_identities",
+    "current_llm_adapter",
     "get_llm_adapter",
     "reset_llm_adapter",
 ]
@@ -73,6 +77,25 @@ class IdentityRegistry:
                     f"outbound LLM payload contains registered display name(s): {found}; "
                     "pseudonymize people (send pids only) before calling the LLM adapter"
                 )
+
+
+def register_identities(registry: IdentityRegistry, engine: Engine) -> int:
+    """Fill `registry` with every known `pid -> display_name` pair.
+
+    The running app calls this at startup and after /dev/seed, so the privacy
+    scan guards real traffic (AT-LLM-01) — not only tests that build a registry
+    by hand. Names added later need the same call (restart or re-seed).
+    Returns the number of names registered."""
+    from sqlalchemy import text
+
+    registered = 0
+    with engine.connect() as conn:
+        for pid, display_name in conn.execute(
+            text("SELECT pid, display_name FROM person_identity")
+        ):
+            registry.register(pid, display_name)
+            registered += 1
+    return registered
 
 
 class LLMAdapter:
@@ -170,6 +193,12 @@ def reset_llm_adapter() -> None:
     if _adapter_singleton is not None:
         _adapter_singleton.close()
         _adapter_singleton = None
+
+
+def current_llm_adapter() -> LLMAdapter | None:
+    """The process-wide adapter when one was already built - never builds one
+    (dev tooling refreshes its identity registry without triggering AT-LLM-02)."""
+    return _adapter_singleton
 
 
 def probe_llm(adapter: LLMAdapter) -> dict[str, Any]:
