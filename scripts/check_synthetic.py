@@ -10,6 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKERS = ("synthetic: true", "SYNTHETIC", "synthetic")
+# Dependency lockfiles are generated infrastructure, never fixtures: they hold
+# no data and cannot carry a marker (npm rewrites them verbatim).
+NOT_FIXTURES = {"package-lock.json"}
 
 
 def tracked_files() -> list[str]:
@@ -23,7 +26,7 @@ def main() -> int:
     missing: list[str] = []
     for rel in tracked_files():
         path = ROOT / rel
-        if not path.is_file():
+        if not path.is_file() or path.name in NOT_FIXTURES:
             continue
         if path.suffix not in {
             ".py",

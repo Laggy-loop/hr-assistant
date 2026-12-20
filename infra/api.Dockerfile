@@ -15,9 +15,11 @@ WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-# Then the source + runtime config.
+# Then the source + runtime config (config-test = gate off, for the
+# disposable fake-LLM stack in infra/docker-compose.test.yml).
 COPY backend ./
 COPY config /app/config
+COPY config-test /app/config-test
 COPY VERSION /app/VERSION
 RUN uv sync --frozen --no-dev
 

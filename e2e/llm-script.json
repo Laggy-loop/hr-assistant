@@ -1,0 +1,16 @@
+{
+  "synthetic": true,
+  "_readme": "Scripted replies for the deterministic fake LLM (LLM_FAKE_SCRIPT, M7; see backend/src/hr_assistant/platform/llm/providers/fake.py). Keys are the demo questions of AT-DEMO-01; each value is the canned JSON per call kind. An answer of \"$echo\" restates the context chunk that best matches the question, so the answer is grounded by construction and the product's own verification layers stay in charge. Any other question falls back to the defaults: in scope, but unknown. Synthetic data only - never real questions or names.",
+  "default": {
+    "scope": { "in_scope": true, "reason": "scripted-default" },
+    "answer": { "status": "unknown", "text_fa": "نمی‌دانم", "claims": [] },
+    "judge": { "judgments": [] },
+    "explanation": {}
+  },
+  "questions": {
+    "سهمیه مرخصی استحقاقی سالانه چند روز است؟": { "answer": "$echo" },
+    "سیاست دورکاری چند روز در هفته است؟": {
+      "scope": { "in_scope": false, "reason": "not-covered-by-policy-corpus" }
+    }
+  }
+}

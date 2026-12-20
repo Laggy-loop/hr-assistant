@@ -27,6 +27,8 @@ test-integration:
 test-contract:
 	uv run --project backend pytest backend/tests/contract
 
+# e2e = Playwright AT-DEMO-01 on a disposable fake-LLM stack (no API key needed);
+# E2E_BASE_URL=http://localhost:5173 make test-e2e  -> against a running stack
 test-e2e:
 	bash scripts/test_e2e.sh
 
@@ -42,6 +44,7 @@ seed:
 reset:
 	bash scripts/reset.sh
 
+# A stack with the seeded demo dataset + the presenter script (docs/DEMO-fa.md)
 demo:
 	bash scripts/demo.sh
 
@@ -54,8 +57,9 @@ typecheck:
 format:
 	bash scripts/format.sh
 
+# e.g. make release VERSION=0.2.4-alpha  (see scripts/release.sh for the guards)
 release:
-	bash scripts/release.sh
+	bash scripts/release.sh $(VERSION)
 
 llm-models:
 	bash scripts/llm_models.sh
