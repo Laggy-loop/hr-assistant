@@ -210,8 +210,6 @@ def recompute_alerts(
 ) -> RecomputeResult:
     """Full F2 recompute: events → features → baselines → deviations → alerts."""
     cfg = _load_config()
-    clock = clock or _SystemClockAdapter()
-    now = clock.now()
     wcfg = cfg.get("windows", {})
     k_eval = int(wcfg.get("evaluation_windows", 3))
     k_sustained = int(wcfg.get("sustained_windows", 3))
@@ -220,6 +218,17 @@ def recompute_alerts(
     confidence_rank = {"low": 0, "medium": 1, "high": 2}
 
     source = source or SyntheticSource(config=cfg, generated_dir=generated_dir)
+    # "now" for the signals: an injected clock wins; the FROZEN synthetic
+    # timeline is observed as of its own reference date (meta.json), never as
+    # of the wall clock - otherwise a "new hire" silently stops being new as
+    # the calendar moves on. Any other source uses the system clock.
+    reference = source.reference_now() if isinstance(source, SyntheticSource) else None
+    if clock is not None:
+        now = clock.now()
+    elif reference is not None:
+        now = reference
+    else:
+        now = _SystemClockAdapter().now()
     events = list(source.fetch_events())
     if isinstance(source, SyntheticSource):
         # Minutes ingestion (FR-12): parse docx -> contribution events. Only for

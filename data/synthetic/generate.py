@@ -1106,6 +1106,25 @@ def generate_golden(out_path: Path) -> None:
             fh.write(json.dumps(item, ensure_ascii=False) + "\n")
 
 
+def generate_timeline_meta(out_dir: Path) -> None:
+    """Describe the frozen timeline (meta.json).
+
+    The timeline never moves, so "now" for this data must not move either:
+    `reference_now` is the Monday after its last week. The F2 pipeline reads
+    it to evaluate signals as of that date - with the wall clock a "new hire"
+    would silently stop being new as the calendar moved on.
+    """
+    meta = {
+        "synthetic": True,
+        "anchor_monday": ANCHOR_MONDAY.isoformat(),
+        "weeks": N_WEEKS,
+        "reference_now": (ANCHOR_MONDAY + timedelta(weeks=1)).isoformat(),
+    }
+    (out_dir / "meta.json").write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+
+
 def generate(
     out_dir: Path = DEFAULT_OUT,
     golden_path: Path | None = DEFAULT_GOLDEN,
@@ -1119,6 +1138,7 @@ def generate(
     tasks = generate_tasks(people, rng)
     checkins = generate_checkins(people, rng)
 
+    generate_timeline_meta(out_dir)
     (out_dir / "people.json").write_text(
         json.dumps(people, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
