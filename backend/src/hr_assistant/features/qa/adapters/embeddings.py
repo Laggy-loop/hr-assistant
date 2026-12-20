@@ -32,6 +32,10 @@ os.environ.setdefault("HF_HOME", os.path.join(os.environ.get("HR_CACHE_DIR") or 
 
 class EmbeddingProvider:
     dim: int = EMBED_DIM
+    # Provenance label stored on every chunk. Retrieval refuses a knowledge base
+    # that mixes models (their vectors are not comparable), so it must be the
+    # real model id - "unknown" everywhere would blind that guard.
+    model: str = "unknown"
 
     def embed_passages(self, texts: list[str]) -> list[list[float]]:
         raise NotImplementedError
@@ -48,6 +52,7 @@ class FastembedE5(EmbeddingProvider):
     def __init__(self, model: str | None = None) -> None:
         # empty env vars (e.g. "EMBED_MODEL=" in .env) must fall back to the default
         self._model_id = model or os.environ.get("EMBED_MODEL") or EMBED_MODEL_DEFAULT
+        self.model = self._model_id
         self._model: Any = None
 
     def _ensure_model(self) -> Any:
@@ -81,6 +86,8 @@ class MockEmbedding(EmbeddingProvider):
     Not semantically meaningful: only for structural tests (RRF fusion,
     supersede logic, storage). Acceptance runs use the real provider.
     """
+
+    model = "mock"
 
     def __init__(self, dim: int = EMBED_DIM) -> None:
         self.dim = dim
