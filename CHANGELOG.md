@@ -53,6 +53,13 @@
   api container
 - A second, stale "Unreleased" heading in the CHANGELOG (content shipped in
   v0.1.1-alpha)
+- An LLM provider out of credit (HTTP 402) was reported as an unreadable answer;
+  it is now the typed 503 `llm_quota_exceeded` with a title that names the account
+  problem
+- `/dev/reset` truncated first and asked later: with the generated corpus missing
+  it left an empty database and a 500. It now answers 503 before touching anything
+- The transparency notice used the Arabic kaf ("خودكاری") in the sentence about
+  automated decisions
 
 ### Changed
 - `make test` runs the integration tests on their own database (`hr_test`), recreated
