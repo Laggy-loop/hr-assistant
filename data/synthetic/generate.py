@@ -1077,6 +1077,9 @@ def _write_policy_docx(
     doc.add_paragraph(SYNTHETIC_NOTICE)
     eff = spec["v1_effective"] if version == "v1" else spec["v2_effective"]
     doc.add_paragraph(f"شناسه سند: {path.stem.rsplit('-v1', 1)[0].rsplit('-v2', 1)[0]}")
+    # travels WITH the document: kb_access is keyed on the category (SRS §4.2),
+    # so a seeded or uploaded file must declare it instead of relying on a default
+    doc.add_paragraph(f"دسته سند: {spec.get('category', 'company_policy')}")
     doc.add_paragraph(f"نسخه: {version}")
     doc.add_paragraph(f"تاریخ اعمال: {eff.isoformat()}")
     doc.add_paragraph("")

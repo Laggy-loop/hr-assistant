@@ -4,6 +4,8 @@
   accounts included (TRUNCATE ... CASCADE empties app_user through its FK)
 - AT-DEMO-SEED-02: the knowledge base is seeded at v1 only while empty; a
   re-seed after the "HR uploads v2" beat never resurrects the superseded v1
+- AT-DEMO-SEED-03: the seeded documents keep their category (ministry law is
+  not filed as company policy) and every chunk names its embedding model
 - AT-ALERT-NAME-01: alerts carry display_name for the detail roles (HR, the
   manager's own team), never for the CEO (Q7 open) or employees (403)
 
@@ -31,7 +33,7 @@ from alembic import command as alembic_command  # noqa: E402
 from alembic import config as alembic_config  # noqa: E402
 from data.synthetic.generate import DEFAULT_OUT, generate  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
 
 from hr_assistant.api.app import create_app  # noqa: E402
 from hr_assistant.core.settings import Settings  # noqa: E402
@@ -155,6 +157,46 @@ def test_reseed_never_resurrects_superseded_version(client) -> None:
         "knowledge base is not empty: nothing re-ingested"
     )
     assert _status_by_version(client, hr) == after_upload
+
+
+# --- AT-DEMO-SEED-03 ------------------------------------------------------------
+
+
+def test_seeded_corpus_keeps_category_and_embed_provenance(client, migrated_engine) -> None:
+    """Access to the knowledge base is decided per document category, and
+    retrieval refuses a knowledge base that mixes embedding models - both only
+    hold if the seeded rows carry the real values."""
+    _reset(client)
+    hr = _login(client, "منابع انسانی")
+    docs = client.get("/api/v1/qa/documents", headers=hr).json()["documents"]
+    category = {d["doc_id"]: d["category"] for d in docs}
+    assert category["doc-labor-leave"] == "labor_ministry"
+    assert category["doc-labor-hours"] == "labor_ministry"
+    assert category["doc-leave"] == "company_policy"
+
+    with migrated_engine.connect() as conn:
+        models = conn.execute(text("SELECT DISTINCT embed_model FROM chunk")).scalars().all()
+    assert models == ["mock"], "every chunk names the model that embedded it"
+
+
+def test_upload_keeps_the_chosen_category(client) -> None:
+    """The category HR picks in the upload form reaches the document row (it
+    used to be validated - and then dropped on the way to the database)."""
+    _reset(client)
+    hr = _login(client, "منابع انسانی")
+    docx = DEFAULT_OUT / "policies" / "doc-leave-v2.docx"
+    with docx.open("rb") as fh:
+        resp = client.post(
+            "/api/v1/qa/documents",
+            params={"category": "labor_ministry"},
+            files={"file": ("doc-leave-v2.docx", fh, "application/octet-stream")},
+            headers=hr,
+        )
+    assert resp.status_code == 200, resp.text
+    docs = client.get("/api/v1/qa/documents", headers=hr).json()["documents"]
+    category = {(d["doc_id"], d["version"]): d["category"] for d in docs}
+    assert category[("doc-leave", "v2")] == "labor_ministry"
+    assert category[("doc-leave", "v1")] == "company_policy"
 
 
 # --- AT-ALERT-NAME-01 -----------------------------------------------------------
