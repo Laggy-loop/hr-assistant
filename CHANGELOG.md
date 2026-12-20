@@ -41,6 +41,24 @@
   the api container (read-only mounts in compose)
 - Grounding and F2 tests own their state (knowledge base / F2 tables) instead of
   depending on what a previous run left in a persistent dev database
+- The document category was validated on upload and then never stored: every
+  document was filed as `company_policy`, so the per-category knowledge-base
+  access filter and the citation label had no effect. It is stored now, and the
+  synthetic policy documents declare their category in the file itself
+- Every chunk recorded `embed_model = "unknown"`, which blinded the retrieval
+  guard against a knowledge base mixing embedding models; chunks now carry the
+  model id that embedded them
+- `make dev-host` started the api container through the frontend's compose
+  dependency and it took :8000 from the host uvicorn; host-API mode now runs no
+  api container
+- A second, stale "Unreleased" heading in the CHANGELOG (content shipped in
+  v0.1.1-alpha)
+
+### Changed
+- `make test` runs the integration tests on their own database (`hr_test`), recreated
+  empty before every run like CI — a test run no longer touches the dev stack's
+  database. Chunks ingested before this change carry the label `unknown`: re-seed
+  once (`make demo`)
 
 ## [0.2.3-alpha] — 2026-11-28 (admin console + KB PDF upload with review)
 

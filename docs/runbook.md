@@ -46,6 +46,16 @@ make down       # stop the dev stack (data volume persists)
 After a VERSION or dependency change, rebuild: `docker compose -f
 infra/docker-compose.yml up -d --build` and check the image's creation time.
 
+`make test` never touches the dev stack's database: the integration tests run
+against their own database `hr_test` on the same Postgres, recreated empty before
+every run — like CI, so nothing an earlier run left behind can leak in. Override
+with `TEST_DATABASE_URL`. (`pytest` run by hand defaults to the same database
+through `backend/tests/conftest.py`.)
+
+`make dev-host` runs no api container: it stops one left by `make dev` and starts
+the frontend with `--no-deps`, because the container publishes :8000 — the port
+the host uvicorn needs.
+
 ## Demo data
 
 ```bash
@@ -94,8 +104,10 @@ PLAYWRIGHT_BROWSERS_PATH=D:\pw-cache make test-e2e  # keep browsers off the syst
   the scope/retrieval-gate reasons in the response `meta.reason` and the trace in
   the console's F1 inspector.
 - **Retrieval refuses with "mixed embed_model"** — chunks were embedded by two
-  different providers (e.g. mock during a test run, then e5). `make reset` and
-  re-seed with ONE provider.
+  different providers (e.g. mock during a test run, then e5). Every chunk now
+  records the model that embedded it; chunks ingested before this change all say
+  `unknown`, so after upgrading re-seed once: `make demo` (or `POST /dev/reset`)
+  with ONE provider.
 - **A question is refused with reason `person_name`** — it contained a colleague's
   display name; names never reach the model. Ask without the name.
 - **`/dev/seed` answers 503 "synthetic data not generated"** — run the generator;
@@ -119,7 +131,8 @@ Copy `.env.example` → `.env` and fill: LLM provider (`LLM_PROVIDER`,
 `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_API_KEY`, `OPENAI_COMPAT_MODEL` — or
 `ANTHROPIC_*`), `PID_SECRET` (rotate for anything beyond the synthetic demo),
 `DATABASE_URL`, `JWT_SECRET` (mandatory in pilot). `LLM_FAKE_SCRIPT` is only for
-the disposable stack. Never commit `.env`; keys never go into chat or code.
+the disposable stack; `TEST_DATABASE_URL` points the test suite at another
+database than `hr_test`. Never commit `.env`; keys never go into chat or code.
 
 ## Releases
 
