@@ -99,7 +99,7 @@ class LLMAdapter:
 
     def _build_provider(self, name: str, settings: LLMSettings) -> Any:
         if name in ("fake", "mock"):  # "mock" kept as deprecated alias
-            return FakeProvider()
+            return FakeProvider(script_path=settings.llm_fake_script or None)
         if name == "anthropic":
             if not settings.anthropic_model:
                 raise ValueError(
