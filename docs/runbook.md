@@ -66,7 +66,10 @@ uv run --project backend python -m data.synthetic.generate    # regenerate the c
 ```
 
 `make demo` reuses a stack already listening on :5173 (only its run data is
-re-seeded — `POST /dev/reset`), otherwise it starts the disposable stack. The
+re-seeded — `POST /dev/reset`), otherwise it starts the disposable stack.
+`DEMO_STACK=disposable make demo` starts the disposable stack on :4173 even while
+a dev stack is up, for a demo that must not depend on the model (no key, or the
+account out of credit). The
 walkthrough is [docs/DEMO-fa.md](DEMO-fa.md); the same seven beats run unattended
 with `make test-e2e`. The reset also empties the knowledge base and loads the
 policies at v1, so run `make demo` **after** `make eval`, never in between an

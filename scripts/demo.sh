@@ -11,6 +11,12 @@
 # - otherwise the disposable deterministic stack starts
 #   (infra/docker-compose.test.yml: scripted fake LLM, mock embeddings, no API
 #   key) on http://localhost:4173.
+#
+#   DEMO_STACK=disposable make demo
+#
+# forces the deterministic stack even while a dev stack is up (e.g. the real
+# model is unreachable or out of credit): the demo needs no model, the dev
+# stack is left untouched on :5173.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$PATH:/c/Program Files/Docker/Docker/resources/bin:/c/ProgramData/chocolatey/bin"
@@ -36,7 +42,7 @@ wait_ready() { # $1 = base url
   done
 }
 
-if curl -fsS http://localhost:5173/health >/dev/null 2>&1; then
+if [ "${DEMO_STACK:-}" != "disposable" ] && curl -fsS http://localhost:5173/health >/dev/null 2>&1; then
   BASE_URL="http://localhost:5173"
   echo "== reusing the running stack at ${BASE_URL} (its run data is reset) =="
 else
