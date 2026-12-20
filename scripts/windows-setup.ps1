@@ -148,17 +148,17 @@ uv run --project backend python -m hr_assistant.platform.db.seed
 # --- 7. tests ----------------------------------------------------------------------
 if (-not $SkipTests) {
     Write-Host "`n[7/7] test suite" -ForegroundColor Yellow
+    # the integration tests use their own database (hr_test) - create it first
+    uv run --project backend python scripts/ensure_db.py
     Push-Location backend
     uv run pytest
-    Pop-Location
-    Push-Location backend
     uv run pytest ../data/tests
     Pop-Location
 }
 
 Write-Host "`n== SETUP COMPLETE ==" -ForegroundColor Cyan
 Write-Host "next steps:"
-Write-Host "  - open the frontend : http://localhost:5173  (login: pick a role)"
+Write-Host "  - open the frontend : http://localhost:5173  (the demo accounts are listed on the login page)"
 Write-Host "  - api docs          : http://localhost:8000/docs"
 Write-Host "  - health            : http://localhost:8000/health"
 Write-Host "  - F1 and F2 demo    : uv run --project backend python eval/demo_f1.py"

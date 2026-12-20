@@ -1,13 +1,40 @@
 #!/usr/bin/env bash
-# Release procedure (PLATFORM-STANDARDS §7.4). Usage: bash scripts/release.sh 0.1.0
+# Release procedure (PLATFORM-STANDARDS §7.4).
+#   make release VERSION=0.2.4-alpha
+#
+# 1. refuses on a dirty tree, off main, behind origin/main, an existing tag or
+#    missing release notes (docs/release-notes/v<VERSION>.md)
+# 2. writes VERSION and syncs backend/pyproject.toml + frontend/package.json
+# 3. renames the CHANGELOG "Unreleased" section to the version + today's date
+# 4. runs the full backend suite first (needs the dev Postgres up)
+# 5. commits, tags and pushes main with the tag
+# Then prints the `gh release create` line to run by hand.
 set -euo pipefail
-VERSION="${1:?usage: release.sh <version>}"
-echo "NOTE: per §7.4 the first release v0.1.0 only happens after GATE 3."
-printf "%s\n" "$VERSION" > VERSION
+cd "$(dirname "$0")/.."
+
+VERSION="${1:?usage: make release VERSION=<version>   (e.g. 0.2.4-alpha)}"
+TAG="v${VERSION}"
+
+fail() {
+  echo "ERROR: $1" >&2
+  exit 1
+}
+
+[ -z "$(git status --porcelain)" ] || fail "uncommitted changes - commit or stash first."
+[ "$(git branch --show-current)" = "main" ] || fail "releases are cut from main."
+git fetch --quiet origin
+[ -z "$(git rev-list "HEAD..origin/main")" ] || fail "main is behind origin/main - pull first."
+! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null || fail "tag ${TAG} already exists."
+[ -f "docs/release-notes/${TAG}.md" ] || fail "docs/release-notes/${TAG}.md is missing - write the release notes first."
+
+printf "%s\n" "${VERSION}" > VERSION
 uv run --project backend python scripts/sync_version.py
-uv run --project backend pytest backend/tests
-git add -A
-git commit -m "chore(release): v${VERSION}"
-git tag -a "v${VERSION}" -m "v${VERSION}: prototype"
+uv run --project backend python scripts/release_changelog.py "${VERSION}"
+bash scripts/test.sh
+
+git add VERSION backend/pyproject.toml frontend/package.json CHANGELOG.md
+git commit -m "chore(release): ${TAG}"
+git tag -a "${TAG}" -m "${TAG}"
 git push origin main --follow-tags
-echo "then: gh release create v${VERSION} --notes-file docs/release-notes/v${VERSION}.md"
+echo
+echo "next: gh release create ${TAG} --title ${TAG} --notes-file docs/release-notes/${TAG}.md"

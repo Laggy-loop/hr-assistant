@@ -37,6 +37,10 @@ class LLMSettings(BaseSettings):
     llm_temperature: float = 0.0
     llm_max_tokens: int = 1024
     llm_structured_mode: Literal["auto", "json_schema", "json_object", "prompt"] = "auto"
+    # Optional JSON script for the `fake` provider (M7): canned replies keyed by
+    # question so the offline e2e/demo stack can exercise the answered path too.
+    # Empty = the bare mock replies. Has no effect on any other provider.
+    llm_fake_script: str = ""
 
     @model_validator(mode="after")
     def _resolve_provider(self) -> LLMSettings:

@@ -13,13 +13,14 @@ from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Engine
 
-from hr_assistant.core.settings import get_settings
+from hr_assistant.core.settings import REPO_ROOT, get_settings
 from hr_assistant.platform.db.models import Person, PersonIdentity, Team
 from hr_assistant.platform.db.session import make_engine
 
-# Repo-root relative (all entry points run from the repo root; container
-# /app holds config/ but the seed path is dev-only).
-PEOPLE_PATH = Path("data") / "synthetic" / "generated" / "people.json"
+# Resolved from the repo root, never the working directory: inside the api
+# container the CWD is /app/backend while the generated data is mounted at
+# /app/data/synthetic (REPO_ROOT = /app there).
+PEOPLE_PATH = REPO_ROOT / "data" / "synthetic" / "generated" / "people.json"
 
 
 def seed(engine: Engine | None = None, people_path: Path = PEOPLE_PATH) -> int:

@@ -30,11 +30,19 @@ export default function NoticeModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="notice-title"
+      data-testid="notice-modal"
+    >
       <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
-        <h2 className="text-lg font-bold">{notice.title_fa}</h2>
+        <h2 className="text-lg font-bold" id="notice-title" data-testid="notice-title">
+          {notice.title_fa}
+        </h2>
         <p className="mt-3 text-sm leading-6 text-slate-700">{notice.body_fa}</p>
-        <ul className="mt-4 list-disc space-y-1 ps-6 text-sm text-slate-600">
+        <ul className="mt-4 list-disc space-y-1 ps-6 text-sm text-slate-600" data-testid="notice-categories">
           {notice.data_categories_fa.map((c) => (
             <li key={c}>{c}</li>
           ))}
@@ -46,6 +54,7 @@ export default function NoticeModal({
         <button
           onClick={ack}
           disabled={busy}
+          data-testid="notice-ack"
           className="mt-5 w-full rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
         >
           {fa.notice.ackButton}

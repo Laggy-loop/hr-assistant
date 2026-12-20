@@ -78,6 +78,10 @@ def ingest_parsed(
                 version=version,
                 title=title,
                 doc_type=_doc_type_for(doc_id),
+                # stored, not just accepted: kb_access and the citation label
+                # both read it - a dropped value files ministry law as company
+                # policy and silently bypasses a per-category restriction
+                category=category,
                 effective_date=effective_date,
                 status="active",
                 source_sha256=sha,
@@ -88,6 +92,7 @@ def ingest_parsed(
             document.status = "active"
             document.title = title
             document.effective_date = effective_date
+            document.category = category
             if sha:
                 document.source_sha256 = sha
             document.uploaded_by = uploaded_by

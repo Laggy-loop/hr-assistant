@@ -168,8 +168,11 @@ class LocalIdentityProvider:
 
 # --- demo test accounts (v0.2.3): replace the demo role BUTTONS ------------------
 
+# Public demo credential (dev/test/demo only) - also used by scripts/demo_seed.py.
+DEMO_PASSWORD = "تست"
+
+# (username, internal person id, role) - every account uses DEMO_PASSWORD
 DEMO_ACCOUNTS: tuple[tuple[str, str, str], ...] = (
-    # (username, internal person id, role) — password for all: "تست"
     ("کاربر", "intro", "employee"),
     ("مدیر", "mgr", "manager"),
     ("منابع انسانی", "hr", "hr"),
@@ -199,7 +202,7 @@ def seed_demo_users(engine: Engine) -> int:
                 AppUser(
                     user_id=new_user_id(),
                     username=username,
-                    password_hash=hash_password("تست"),
+                    password_hash=hash_password(DEMO_PASSWORD),
                     pid=pid,
                     role=role,
                     is_active=True,

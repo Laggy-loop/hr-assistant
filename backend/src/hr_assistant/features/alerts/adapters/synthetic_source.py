@@ -52,6 +52,19 @@ class SyntheticSource(SignalSource):
         self._dir = Path(generated_dir) if generated_dir else GENERATED_DIR
         self._config = config or load_tunable("signals.yaml")
 
+    def reference_now(self) -> datetime | None:
+        """The instant the FROZEN synthetic timeline is observed from
+        (`reference_now` in meta.json), or None for a corpus that predates it -
+        callers then fall back to the wall clock."""
+        meta_path = self._dir / "meta.json"
+        if not meta_path.exists():
+            return None
+        try:
+            raw = json.loads(meta_path.read_text(encoding="utf-8")).get("reference_now")
+        except (OSError, json.JSONDecodeError):
+            return None
+        return _parse_date(f"{raw}T00:00:00") if raw else None
+
     def fetch_events(self, since: datetime | None = None) -> list[SignalEvent]:  # type: ignore[override]
         events: list[SignalEvent] = []
         if _signal_enabled(self._config, "task_slip"):

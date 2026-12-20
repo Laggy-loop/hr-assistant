@@ -48,6 +48,8 @@ export type EvidenceItem = {
 export type AlertRow = {
   alert_id: string;
   pid: string;
+  /** who the alert is about — only for roles allowed alert details (BUILD-SPEC §2); null otherwise (CEO, Q7) */
+  display_name: string | null;
   tier: "A" | "B" | "C";
   status: "pending_hr" | "visible" | "closed";
   signals: string[];
@@ -412,6 +414,12 @@ export const consoleApi = {
     get<RetrievalTrace>(`/dev/retrieval-trace/${encodeURIComponent(question)}`),
   f2Inspector: (pid: string) =>
     get<F2Inspection>(`/dev/f2-inspector/${encodeURIComponent(pid)}`),
+  // F2 pipeline run — HR-only product endpoint (BUILD-SPEC §8), surfaced as a
+  // console button so the "recompute signals" demo beat has a UI.
+  recompute: () =>
+    post<{ created_alerts: number; alerts: { alert_id: string; pid: string; tier: string }[] }>(
+      "/api/v1/alerts/recompute",
+    ),
   evalRun: () =>
     post<{ hit_rate: number; target: number; active_versions: string[] }>("/dev/eval/run"),
 };

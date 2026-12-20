@@ -200,8 +200,10 @@ export interface paths {
   "/dev/reset": {
     /**
      * Dev Reset
-     * @description Truncate all app tables (synthetic/dev only) then re-seed people.
+     * @description Truncate all run-data tables (synthetic/dev only) then re-seed the
+     * WHOLE demo dataset - including the demo accounts that the cascade removes.
      *
+     * Refuses (503) before truncating when the generated dataset is missing.
      * Schema rebuilds go through Alembic, not this route.
      */
     post: operations["dev_reset_dev_reset_post"];
@@ -1288,8 +1290,10 @@ export interface operations {
   };
   /**
    * Dev Reset
-   * @description Truncate all app tables (synthetic/dev only) then re-seed people.
+   * @description Truncate all run-data tables (synthetic/dev only) then re-seed the
+   * WHOLE demo dataset - including the demo accounts that the cascade removes.
    *
+   * Refuses (503) before truncating when the generated dataset is missing.
    * Schema rebuilds go through Alembic, not this route.
    */
   dev_reset_dev_reset_post: {

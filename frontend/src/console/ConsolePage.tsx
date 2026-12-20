@@ -11,6 +11,7 @@ import {
   getMeta,
   getRole,
   listKbDocuments,
+  listUnanswered,
   listUsers,
   previewDocument,
   resetPassword,
@@ -23,7 +24,9 @@ import {
   type Meta,
   type RetrievalTrace,
   type Role,
+  type UnansweredQuestion,
 } from "../shared/api/client";
+import { formatJalaliDate } from "../shared/rtl/jalali";
 
 const TABS = [
   "kb",
@@ -32,6 +35,7 @@ const TABS = [
   "time",
   "f1",
   "f2",
+  "unanswered",
   "llm",
   "eval",
   "audit",
@@ -45,12 +49,13 @@ const TAB_LABELS: Record<Tab, string> = {
   time: "۴ · Time travel",
   f1: "۵ · F1 inspector",
   f2: "۶ · F2 inspector",
-  llm: "۷ · LLM payloads",
-  eval: "۸ · Eval runner",
+  unanswered: "۷ · پرسش‌های بی‌پاسخ (HR)",
+  llm: "۸ · LLM payloads",
+  eval: "۹ · Eval runner",
   kb: "۱ · پایگاه دانش (KB upload)",
   users: "۲ · User admin (FR-AUTH-07)",
-  audit: "۹ · Audit viewer",
-  flags: "۱۰ · Feature flags",
+  audit: "۱۰ · Audit viewer",
+  flags: "۱۱ · Feature flags",
 };
 
 const PERSONAS = [
@@ -74,15 +79,18 @@ function Btn({
   label,
   onClick,
   disabled,
+  testId,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  testId?: string;
 }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
+      data-testid={testId}
       className="rounded bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
     >
       {label}
@@ -124,6 +132,7 @@ export default function ConsolePage() {
           <button
             key={t}
             onClick={() => setTab(t)}
+            data-testid={`console-tab-${t}`}
             className={`rounded px-2.5 py-1 text-xs font-semibold ${
               tab === t ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-600"
             }`}
@@ -157,7 +166,7 @@ export default function ConsolePage() {
         )}
 
         {tab === "time" && (
-          <Section title="Time travel — advance the fake clock, then recompute via the alerts API (impersonate HR in tab 7)">
+          <Section title="Time travel — advance the fake clock, then recompute in the F2 inspector tab (log in as منابع انسانی)">
             <div className="flex flex-wrap gap-2">
               <Btn label="+1 week" onClick={() => run("clock+1w", async () => (await consoleApi.clockAdvance(0, 1)).now)} />
               <Btn label="+4 weeks" onClick={() => run("clock+4w", async () => (await consoleApi.clockAdvance(0, 4)).now)} />
@@ -168,7 +177,9 @@ export default function ConsolePage() {
 
         {tab === "f1" && <F1Inspector />}
 
-        {tab === "f2" && <F2Inspector />}
+        {tab === "f2" && <F2Inspector say={say} />}
+
+        {tab === "unanswered" && <UnansweredQuestions say={say} />}
 
         {tab === "llm" && <LlmPayloads />}
 
@@ -246,10 +257,12 @@ function F1Inspector() {
   );
 }
 
-function F2Inspector() {
+function F2Inspector({ say }: { say: (line: string) => void }) {
+  const role = getRole();
   const [pid, setPid] = useState("");
   const [data, setData] = useState<F2Inspection | null>(null);
   const [busy, setBusy] = useState(false);
+  const [recomputing, setRecomputing] = useState(false);
 
   async function inspect() {
     setBusy(true);
@@ -260,9 +273,32 @@ function F2Inspector() {
     }
   }
 
+  async function recompute() {
+    setRecomputing(true);
+    try {
+      const result = await consoleApi.recompute();
+      say(`recompute: created ${result.created_alerts} alert(s)`);
+    } catch (err) {
+      say(`recompute FAILED: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setRecomputing(false);
+    }
+  }
+
   return (
-    <Section title="F2 inspector — signal series, baseline, deviations, why-no-alert reasons (full pid from alerts API or people.json)">
-      <div className="flex gap-2">
+    <Section title="F2 inspector — run the signal pipeline (recompute), then inspect series, baseline, deviations and why-no-alert reasons">
+      <div className="flex flex-wrap items-center gap-2">
+        <Btn
+          label="POST /api/v1/alerts/recompute"
+          testId="console-recompute"
+          disabled={role !== "hr" || recomputing}
+          onClick={recompute}
+        />
+        {role !== "hr" && (
+          <span className="text-xs text-slate-500">recompute is HR-only — log in as منابع انسانی</span>
+        )}
+      </div>
+      <div className="mt-3 flex gap-2">
         <input
           value={pid}
           onChange={(e) => setPid(e.target.value)}
@@ -338,8 +374,7 @@ function KnowledgeBase({ say }: { say: (line: string) => void }) {
     return (
       <Section title="Knowledge base — HR/CEO only">
         <p className="text-xs text-slate-500">
-          KB upload is restricted to HR and CEO roles (switch role in the Users tab or log in as
-          منابع انسانی / مدیرعامل).
+          KB upload is restricted to the HR and CEO roles (log in as منابع انسانی / مدیرعامل).
         </p>
       </Section>
     );
@@ -351,6 +386,7 @@ function KnowledgeBase({ say }: { say: (line: string) => void }) {
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
+          data-testid="kb-category"
           className="rounded border border-slate-300 px-2 py-1 text-xs"
         >
           <option value="company_policy">آیین‌نامه‌های شرکت</option>
@@ -360,10 +396,12 @@ function KnowledgeBase({ say }: { say: (line: string) => void }) {
           type="file"
           accept=".pdf,.docx"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          data-testid="kb-file-input"
           className="text-xs"
         />
         <Btn
           label="استخراج متن (پیش‌نمایش)"
+          testId="kb-preview-btn"
           disabled={!file || busy}
           onClick={async () => {
             if (!file) return;
@@ -389,12 +427,16 @@ function KnowledgeBase({ say }: { say: (line: string) => void }) {
             متن استخراج‌شده — بازبینی کنید، سپس ثبت کنید ({preview.doc_id}@{preview.version} ·{" "}
             {preview.clause_count} بند/صفحه)
           </p>
-          <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-white p-2 text-[11px] leading-5">
+          <pre
+            className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-white p-2 text-[11px] leading-5"
+            data-testid="kb-preview-text"
+          >
             {preview.text_preview}
           </pre>
           <div className="mt-2 flex gap-2">
             <Btn
               label="تأیید و ثبت در پایگاه دانش"
+              testId="kb-confirm-btn"
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
@@ -417,7 +459,7 @@ function KnowledgeBase({ say }: { say: (line: string) => void }) {
       )}
 
       {docs && (
-        <table className="mt-3 w-full text-xs">
+        <table className="mt-3 w-full text-xs" data-testid="kb-docs-table">
           <thead>
             <tr className="text-left text-slate-500">
               <th>doc</th>
@@ -429,12 +471,70 @@ function KnowledgeBase({ say }: { say: (line: string) => void }) {
           </thead>
           <tbody>
             {docs.map((d) => (
-              <tr key={`${d.doc_id}@${d.version}`} className="border-t border-slate-100">
+              <tr key={`${d.doc_id}@${d.version}`} className="border-t border-slate-100" data-testid="kb-doc-row">
                 <td>{d.doc_id}</td>
                 <td>{d.version}</td>
                 <td>{d.status}</td>
                 <td>{d.category}</td>
                 <td>{d.effective_date}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Section>
+  );
+}
+
+function UnansweredQuestions({ say }: { say: (line: string) => void }) {
+  const allowed = getRole() === "hr";
+  const [rows, setRows] = useState<UnansweredQuestion[] | null>(null);
+
+  const refresh = () =>
+    listUnanswered()
+      .then((r) => setRows(r.questions))
+      .catch((err) => say(`unanswered failed: ${String(err)}`));
+  useEffect(() => {
+    if (allowed) refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowed]);
+
+  if (!allowed) {
+    return (
+      <Section title="Unanswered questions — HR only (BUILD-SPEC §9 view 6)">
+        <p className="text-xs text-slate-500">
+          Log in as منابع انسانی to see the questions the assistant escalated.
+        </p>
+      </Section>
+    );
+  }
+
+  return (
+    <Section title="Unanswered questions (HR) — the assistant said نمی‌دانم and escalated each one">
+      <Btn label="refresh" onClick={refresh} />
+      {rows && rows.length === 0 && (
+        <p className="mt-3 text-xs text-slate-500" data-testid="unanswered-empty">
+          No unanswered questions yet.
+        </p>
+      )}
+      {rows && rows.length > 0 && (
+        <table className="mt-3 w-full text-xs" data-testid="unanswered-table">
+          <thead>
+            <tr className="text-left text-slate-500">
+              <th>asked</th>
+              <th>question</th>
+              <th>escalation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((q) => (
+              <tr key={q.q_id} className="border-t border-slate-100" data-testid="unanswered-row">
+                <td>{formatJalaliDate(q.asked_at)}</td>
+                <td dir="rtl">{q.question}</td>
+                <td dir="rtl">
+                  {q.escalation_status ?? "-"}
+                  {q.summary_fa ? ` — ${q.summary_fa}` : ""}
+                </td>
               </tr>
             ))}
           </tbody>

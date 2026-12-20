@@ -1,0 +1,6 @@
+# Playwright local state (never commit: machine-specific browsers/reports)
+node_modules/
+test-results/
+playwright-report/
+.blob-report/
+.cache/

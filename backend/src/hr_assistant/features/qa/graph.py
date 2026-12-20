@@ -49,6 +49,7 @@ from hr_assistant.features.qa.service import (
     judge_grounding,
     personal_answer_text,
 )
+from hr_assistant.platform.llm.adapter import PrivacyViolationError
 
 
 class AnswerGraphState(TypedDict, total=False):
@@ -82,8 +83,11 @@ REASON_LLM_ERROR = "llm_error"
 REASON_INJECTION = "injection"
 REASON_OTHER_PERSON = "other_person"
 REASON_LENGTH = "length"
+# a registered display name in the question: it must never reach a model
+# (AGENTS.md hard rule 6) - refused before any LLM call
+REASON_PERSON_NAME = "person_name"
 
-_GUARD_REFUSALS = (REASON_INJECTION, REASON_OTHER_PERSON, REASON_LENGTH)
+_GUARD_REFUSALS = (REASON_INJECTION, REASON_OTHER_PERSON, REASON_LENGTH, REASON_PERSON_NAME)
 
 
 def _llm_error_class(code: str) -> type[AppError]:
@@ -91,6 +95,8 @@ def _llm_error_class(code: str) -> type[AppError]:
         LLMAuthError,
         LLMBadOutput,
         LLMModelNotFound,
+        LLMPrivacyViolation,
+        LLMQuotaExceeded,
         LLMRateLimited,
         LLMTimeout,
         LLMUnavailable,
@@ -100,9 +106,11 @@ def _llm_error_class(code: str) -> type[AppError]:
         LLMAuthError.code: LLMAuthError,
         LLMModelNotFound.code: LLMModelNotFound,
         LLMRateLimited.code: LLMRateLimited,
+        LLMQuotaExceeded.code: LLMQuotaExceeded,
         LLMTimeout.code: LLMTimeout,
         LLMUnavailable.code: LLMUnavailable,
         LLMBadOutput.code: LLMBadOutput,
+        LLMPrivacyViolation.code: LLMPrivacyViolation,
     }
     return classes.get(code, LLMUnavailable)
 
@@ -168,7 +176,8 @@ def build_answer_graph(
     # --- nodes ------------------------------------------------------------------
 
     def guard_input(state: AnswerGraphState) -> dict[str, Any]:
-        """§7.1 (FR-GR-01..05): length, PII redaction, injection, other-person."""
+        """§7.1 (FR-GR-01..05): length, PII redaction, injection, other-person,
+        then the identity registry: a known display name never reaches a model."""
         from hr_assistant.core.persian_text import normalize_fa
         from hr_assistant.features.qa.domain.guardrails import check_input
 
@@ -181,6 +190,12 @@ def build_answer_graph(
             updates["_outcome"] = reason
             updates["route"] = "out_of_scope"
             updates["refuse_reason"] = reason
+            return updates
+        registry = getattr(adapter, "registry", None)
+        if registry is not None and registry.violations_in(raw):
+            updates["_outcome"] = REASON_PERSON_NAME
+            updates["route"] = "out_of_scope"
+            updates["refuse_reason"] = REASON_PERSON_NAME
             return updates
         # FR-GR-02: redacted text is ALL the LLM/persistence ever sees
         updates["question"] = guard.redacted_text
@@ -257,6 +272,21 @@ def build_answer_graph(
                     "detail": str(exc)[:200],
                 },
                 "_outcome": "llm_bad_output",
+            }
+        except PrivacyViolationError as exc:
+            # AGENTS.md rule 6, last line of defence: a display name reached the
+            # adapter (e.g. inside a retrieved chunk) and the provider was NOT
+            # contacted. Surfaced as a typed problem, never a bare 500.
+            from hr_assistant.platform.llm.errors import LLMPrivacyViolation
+
+            return {
+                "error": {
+                    "code": LLMPrivacyViolation.code,
+                    "title": LLMPrivacyViolation.title,
+                    "status": LLMPrivacyViolation.status,
+                    "detail": str(exc)[:200],
+                },
+                "_outcome": LLMPrivacyViolation.code,
             }
         llm_meta = {
             "model": getattr(getattr(adapter, "_provider", None), "model", None)

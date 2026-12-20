@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from docx import Document as DocxDocument
 
-from data.synthetic.generate import N_WEEKS, generate
+from data.synthetic.generate import LABOR_DOCS, N_WEEKS, generate
 
 pytest.importorskip("docx")
 
@@ -49,11 +49,41 @@ def _docx_text(path: Path) -> list[str]:
 
 def test_json_outputs_identical_across_runs(generated) -> None:
     o1, o2 = generated["out1"], generated["out2"]
-    for name in ("people.json", "tasks.jsonl", "checkins.jsonl", "golden_f1.jsonl"):
+    for name in (
+        "meta.json",
+        "people.json",
+        "tasks.jsonl",
+        "checkins.jsonl",
+        "golden_f1.jsonl",
+    ):
         p1, p2 = o1 / name, o2 / name
         if name == "golden_f1.jsonl":  # golden path was overridden per-run
             p1, p2 = generated["golden1"], generated["golden2"]
         assert p1.read_bytes() == p2.read_bytes(), f"{name} is not deterministic"
+
+
+def test_timeline_meta_pins_the_reference_date(generated) -> None:
+    """The timeline is frozen, so meta.json states the date it is observed
+    from: the Monday after its last week (M7 - never the wall clock)."""
+    meta = json.loads((generated["out1"] / "meta.json").read_text("utf-8"))
+    assert meta["synthetic"] is True
+    assert meta["anchor_monday"] == "2026-11-02"
+    assert meta["weeks"] == 12
+    assert meta["reference_now"] == "2026-11-09"
+
+
+def test_policy_docx_declares_its_category(generated) -> None:
+    """Every policy document carries its category as a metadata line. Role
+    access to the knowledge base is decided per category, and the parser
+    defaults to company_policy when the line is missing - so a ministry
+    document without it would be filed as company policy (M7)."""
+    for path in sorted((generated["out1"] / "policies").glob("*.docx")):
+        doc_id = path.stem.rsplit("-v", 1)[0]
+        expected = "labor_ministry" if doc_id in LABOR_DOCS else "company_policy"
+        lines = _docx_text(path)
+        assert f"دسته سند: {expected}" in lines, (
+            f"{path.name} does not declare {expected}"
+        )
 
 
 def test_docx_text_identical_across_runs(generated) -> None:

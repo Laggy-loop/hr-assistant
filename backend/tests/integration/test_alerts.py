@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 os.environ.setdefault("EMBED_PROVIDER", "mock")
@@ -74,7 +74,9 @@ def migrated_engine(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def corpus(tmp_path_factory) -> Path:
-    if (Path("data/synthetic/generated/policies")).exists():
+    # meta.json (not only the files): it pins the date the frozen timeline is
+    # read at, so a corpus generated before it exists is regenerated.
+    if Path("data/synthetic/generated/meta.json").exists():
         return Path("data/synthetic/generated")
     out = tmp_path_factory.mktemp("gen")
     generate(out_dir=out, golden_path=out / "golden_f1.jsonl")
@@ -85,7 +87,14 @@ def corpus(tmp_path_factory) -> Path:
 def recompute_result(migrated_engine, corpus) -> dict:
     """Recompute is idempotent: on an already-alerted DB it creates nothing new.
     The fixture therefore returns ALL alerts in the DB after recompute (the
-    acceptance surface), not just the freshly-created rows."""
+    acceptance surface), not just the freshly-created rows.
+
+    It starts from an empty F2 state: on a persistent dev database, alerts left
+    by an earlier run (e.g. computed before a rule changed) would otherwise be
+    reused by the deterministic alert id and read back as if they were fresh."""
+    with migrated_engine.begin() as conn:
+        for table in ("alert_feedback", "alert", "signal_event", "baseline"):
+            conn.execute(text(f'DELETE FROM "{table}"'))
     seed(migrated_engine, corpus / "people.json")
     result = recompute_alerts(
         engine=migrated_engine, adapter=LLMAdapter(provider="fake"), generated_dir=corpus
@@ -277,6 +286,16 @@ def test_tiers_map_to_fixtures(recompute_result) -> None:
     assert tiers[PID["new"]] == "A"  # new non-critical hire
     assert tiers[PID["talk"]] == "B"  # team member
     assert tiers[PID["mgr"]] == "C"  # manager
+
+
+def test_synthetic_timeline_is_never_evaluated_at_the_wall_clock(corpus) -> None:
+    """Regression (M7): the timeline is frozen at ANCHOR_MONDAY, so it is observed
+    as of its own reference date. With the wall clock P-NEW crossed 8 weeks on
+    board on 2026-12-07 and silently became tier B - the suite would then fail
+    on a date, not on a change."""
+    reference = SyntheticSource(generated_dir=corpus).reference_now()
+    assert reference is not None
+    assert reference.date().isoformat() == "2026-11-09"  # anchor Monday + 1 week
 
 
 def test_tier_c_pending_hr_until_approval(migrated_engine, recompute_result) -> None:

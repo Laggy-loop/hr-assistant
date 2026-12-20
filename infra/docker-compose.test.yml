@@ -1,0 +1,89 @@
+# Disposable test/demo stack (PLATFORM-STANDARDS §5.2) behind `make test-e2e`
+# and `make demo`.
+#
+# What makes it disposable and deterministic:
+# - Postgres+pgvector on tmpfs: every `up` starts from an empty database, the
+#   schema is migrated to head inside the api container before it serves.
+# - The DETERMINISTIC fake LLM (scripted through e2e/llm-script.json) and mock
+#   embeddings: no API key, no e5 download, no network beyond image pulls.
+# - CONFIG_DIR points at config-test: the retrieval gate is OFF there because
+#   mock embeddings cannot be calibrated (same as the pytest integration runs).
+# - Its own project name, container names and volume: nothing here touches the
+#   dev stack (hr-assistant / hr-* on :5173, :8000, :5432).
+
+name: hr-assistant-e2e
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    container_name: hr-e2e-postgres
+    environment:
+      POSTGRES_DB: hr_e2e
+      POSTGRES_USER: hr_e2e
+      POSTGRES_PASSWORD: hr_e2e
+    tmpfs:
+      - /var/lib/postgresql
+    volumes:
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hr_e2e -d hr_e2e"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/api.Dockerfile
+    container_name: hr-e2e-api
+    environment:
+      ENVIRONMENT: demo
+      DATABASE_URL: postgresql://hr_e2e:hr_e2e@postgres:5432/hr_e2e
+      CONFIG_DIR: /app/config-test
+      HR_CACHE_DIR: /app/.cache
+      LLM_PROVIDER: fake
+      LLM_FAKE_SCRIPT: /app/e2e/llm-script.json
+      EMBED_PROVIDER: mock
+    volumes:
+      # Read-only repo inputs, mounted rather than baked into the image: the
+      # synthetic corpus (generator output), the golden seed and the LLM script.
+      - ../data/synthetic:/app/data/synthetic:ro
+      - ../eval/golden_f1.jsonl:/app/eval/golden_f1.jsonl:ro
+      - ../e2e/llm-script.json:/app/e2e/llm-script.json:ro
+    # The database is empty on every start: migrate to head, then serve.
+    command:
+      [
+        "sh",
+        "-c",
+        "uv run alembic -c alembic.ini upgrade head && exec uv run uvicorn hr_assistant.main:app --host 0.0.0.0 --port 8000",
+      ]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+    container_name: hr-e2e-frontend
+    environment:
+      API_UPSTREAM: api:8000
+    ports:
+      # never the dev stack's 5173
+      - "${E2E_FRONTEND_PORT:-4173}:80"
+    depends_on:
+      - api
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:80/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12

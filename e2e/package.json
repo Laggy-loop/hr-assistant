@@ -1,0 +1,16 @@
+{
+  "name": "hr-assistant-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Playwright end-to-end tests for the HR assistant (AT-DEMO-01) - synthetic data only (synthetic: true)",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}

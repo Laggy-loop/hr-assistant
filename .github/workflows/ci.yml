@@ -1,6 +1,8 @@
 # CI (PLATFORM-STANDARDS §5.4): fails on lint, types, import boundaries, tests,
-# frontend build, OpenAPI drift, version drift, or a missing synthetic marker.
-# Action versions checked against official releases on 2026-11-20.
+# frontend build, OpenAPI drift, version drift, a missing synthetic marker, or a
+# failing end-to-end story.
+# Action versions checked against official releases on 2026-11-20
+# (upload-artifact on 2026-12-20).
 
 name: CI
 
@@ -68,6 +70,43 @@ jobs:
       - name: Type-check + build
         run: npm run build
         working-directory: frontend
+
+  e2e:
+    # M7 (BUILD-SPEC §14 AT-DEMO-01, ADR-0005): the end-to-end story on every
+    # PR, against the disposable fake-LLM stack - no secrets, no model download.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      E2E_WITH_DEPS: "1"
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          working-directory: backend
+      - name: Sync backend deps (the synthetic data generator runs on the host)
+        run: uv sync --project backend --all-extras
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install e2e dependencies
+        run: npm ci
+        working-directory: e2e
+      - name: Type-check the specs
+        run: npm run typecheck
+        working-directory: e2e
+      - name: End-to-end story on the disposable stack
+        run: bash scripts/test_e2e.sh
+      - name: Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 14
 
   consistency:
     runs-on: ubuntu-latest

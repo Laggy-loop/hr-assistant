@@ -124,6 +124,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             except Exception:  # noqa: BLE001 - no DB (contract tests): skip
                 pass
 
+        # AGENTS.md hard rule 6 / AT-LLM-01: hand the adapter's privacy scan the
+        # known display names, so a name in a question can never reach a model.
+        # A pilot deployment refuses to start without it (the guard must not
+        # silently go inert); dev/demo only log the failure.
+        llm_logger = logging.getLogger("hr_assistant.llm")
+        adapter = getattr(app.state, "llm_adapter", None)
+        if adapter is not None:
+            try:
+                from hr_assistant.platform.llm.adapter import register_identities
+
+                register_identities(adapter.registry, _default_engine())
+            except Exception as exc:  # noqa: BLE001
+                if settings.environment == "pilot":
+                    raise
+                llm_logger.warning(
+                    "identity registry not loaded - privacy scan is inactive: %s", exc
+                )
+
         _run_probe()
 
         async def _reprobe_loop() -> None:

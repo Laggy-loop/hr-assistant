@@ -19,13 +19,14 @@ os.environ.setdefault("CONFIG_DIR", str(Path(__file__).resolve().parents[3] / "c
 import pytest  # noqa: E402
 from alembic import command as alembic_command  # noqa: E402
 from alembic import config as alembic_config  # noqa: E402
-from sqlalchemy import create_engine, select  # noqa: E402
+from sqlalchemy import create_engine, delete, select  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
 
 from hr_assistant.core.ids import pseudonymize  # noqa: E402
 from hr_assistant.features.qa.adapters.embeddings import MockEmbedding  # noqa: E402
 from hr_assistant.features.qa.adapters.ingest import ingest_version  # noqa: E402
 from hr_assistant.features.qa.graph import run_answer_graph  # noqa: E402
-from hr_assistant.platform.db.models import Escalation  # noqa: E402
+from hr_assistant.platform.db.models import Chunk, Document, Escalation  # noqa: E402
 from hr_assistant.platform.db.seed import seed  # noqa: E402
 from hr_assistant.platform.llm.adapter import LLMAdapter  # noqa: E402
 
@@ -68,8 +69,17 @@ def corpus(tmp_path_factory) -> Path:
 
 @pytest.fixture(scope="module")
 def ready_env(migrated_engine, corpus):
+    """Owns the knowledge base: exactly the three company documents at v2.
+
+    The scripted claims cite chunks by id, so any other active document (e.g.
+    the labour corpus that /dev/reset seeds on a dev machine) can push them out
+    of the top-k and fail these tests for reasons unrelated to grounding."""
     seed(migrated_engine, corpus / "people.json")
     embedder = MockEmbedding()
+    with Session(migrated_engine) as s:
+        s.execute(delete(Chunk))
+        s.execute(delete(Document))
+        s.commit()
     for doc in ("doc-leave", "doc-insurance", "doc-benefits"):
         ingest_version(
             corpus / "policies" / f"{doc}-v2.docx", migrated_engine, embedder, mark_superseded=True

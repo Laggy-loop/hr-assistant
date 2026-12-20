@@ -27,6 +27,7 @@ from hr_assistant.platform.llm.errors import (
     LLMAuthError,
     LLMBadOutput,
     LLMModelNotFound,
+    LLMQuotaExceeded,
     LLMRateLimited,
     LLMTimeout,
     LLMUnavailable,
@@ -123,6 +124,9 @@ class OpenAICompatProvider:
             return LLMAuthError(f"HTTP {status}: {text[:200]}")
         if status == 404:
             return LLMModelNotFound(f"HTTP 404: {text[:200]}")
+        if status == 402 or (status == 429 and "insufficient_quota" in text.lower()):
+            # a billing problem, not a rate limit and certainly not bad output
+            return LLMQuotaExceeded(f"HTTP {status}: {text[:200]}")
         if status == 429:
             return LLMRateLimited(f"HTTP 429: {text[:200]}")
         if status >= 500:

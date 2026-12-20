@@ -2,6 +2,71 @@
 # Versions: SemVer 0.y.z until the first stable release; VERSION file is the
 # single source of truth (synced to backend/pyproject.toml + frontend/package.json).
 
+## [Unreleased]
+
+### Added
+- M7 end-to-end: Playwright project in `e2e/` (AT-DEMO-01 + AT-DEMO-02, 6 tests), a
+  disposable deterministic stack `infra/docker-compose.test.yml` (fake LLM + mock
+  embeddings, tmpfs Postgres, no API key), `make test-e2e`, and an `e2e` CI job on
+  every PR (ADR-0005)
+- `make demo`: a stack with the seeded demo dataset + `docs/DEMO-fa.md`, the
+  seven-beat presenter script (the same beats the e2e automates)
+- The alerts view, the transparency notice and "my data categories" are mounted in
+  the app shell (shipped as components in M5, never routed)
+- Alerts API and view carry `display_name` for the roles allowed alert details
+  (manager own team, HR); withheld for the CEO while QUESTIONS Q7 is open
+- Admin console: "Unanswered questions" tab (HR) and a recompute button in the F2
+  inspector, so those two demo beats have a UI
+- Jalali dates in product views through jalaali-js behind one helper (ADR-0006):
+  date fields (citation chips, evidence windows) and ISO dates quoted inside the
+  server-built alert explanation
+- Scripted fake LLM (`LLM_FAKE_SCRIPT`): canned replies keyed by question, so the
+  answered path can run offline; the product's verification layers stay in charge
+- `POST /dev/seed` and `/dev/reset` build the whole demo dataset (people, demo
+  accounts, golden set, policy corpus at v1 while the knowledge base is empty)
+- `scripts/release.sh` renames the CHANGELOG "Unreleased" section and refuses
+  unsafe releases; `make release VERSION=…` passes the version through
+
+### Fixed
+- The LLM privacy guard was inert in the running app (the adapter's identity
+  registry was never populated): display names are registered at startup, a
+  question containing a colleague's name is refused before any model call
+  (`person_name`), and a name reaching the adapter surfaces as a typed 422 problem
+- `POST /dev/reset` wiped the demo accounts (TRUNCATE cascades into app_user); it
+  now re-seeds the full dataset
+- F2 depended on the wall clock: the frozen synthetic timeline is now evaluated as
+  of its own reference date (`meta.json`), so "new hire" tiers no longer drift as
+  the calendar moves (the suite had started failing on 2026-12-07)
+- Demo data paths resolve from the repo root, so seeding and recompute work inside
+  the api container (read-only mounts in compose)
+- Grounding and F2 tests own their state (knowledge base / F2 tables) instead of
+  depending on what a previous run left in a persistent dev database
+- The document category was validated on upload and then never stored: every
+  document was filed as `company_policy`, so the per-category knowledge-base
+  access filter and the citation label had no effect. It is stored now, and the
+  synthetic policy documents declare their category in the file itself
+- Every chunk recorded `embed_model = "unknown"`, which blinded the retrieval
+  guard against a knowledge base mixing embedding models; chunks now carry the
+  model id that embedded them
+- `make dev-host` started the api container through the frontend's compose
+  dependency and it took :8000 from the host uvicorn; host-API mode now runs no
+  api container
+- A second, stale "Unreleased" heading in the CHANGELOG (content shipped in
+  v0.1.1-alpha)
+- An LLM provider out of credit (HTTP 402) was reported as an unreadable answer;
+  it is now the typed 503 `llm_quota_exceeded` with a title that names the account
+  problem
+- `/dev/reset` truncated first and asked later: with the generated corpus missing
+  it left an empty database and a 500. It now answers 503 before touching anything
+- The transparency notice used the Arabic kaf ("خودكاری") in the sentence about
+  automated decisions
+
+### Changed
+- `make test` runs the integration tests on their own database (`hr_test`), recreated
+  empty before every run like CI — a test run no longer touches the dev stack's
+  database. Chunks ingested before this change carry the label `unknown`: re-seed
+  once (`make demo`)
+
 ## [0.2.3-alpha] — 2026-11-28 (admin console + KB PDF upload with review)
 
 ### Added
@@ -51,6 +116,13 @@
   views (login, notice modal, data categories, alerts view)
 - Windows automated setup (scripts/windows-setup.ps1, PS 5.1-safe) + Persian guide
   (docs/GETTING-STARTED-fa.md)
+- PLATFORM-STANDARDS adoption: standard repo layout (`backend/src/hr_assistant/` with
+  core/platform/features layers), feature registry + flags + `/api/v1/meta`, guarded
+  `/dev/*` routes (AT-ENV-01), injectable `Clock`, fake LLM provider with payload
+  recorder, problem-details errors.
+- Repo tooling: pre-commit (ruff + gitleaks + mypy + import-linter + version/synthetic
+  guards), CI workflow, VERSION/CHANGELOG sync script, OpenAPI snapshot script,
+  `make lint/typecheck/format/test-unit/test-integration/test-contract/seed/reset`.
 
 ## [0.1.2-alpha] — 2026-11-21 (frontend serving patch)
 
@@ -102,17 +174,6 @@
 - make dev-host: postgres+frontend in compose, FastAPI on the HOST - the
   e5 embedding model cannot load reliably inside the 2GB-capped WSL VM on
   memory-constrained machines; host mode keeps the demo usable and fast.
-
-## [Unreleased]
-
-### Added
-- PLATFORM-STANDARDS adoption: standard repo layout (`backend/src/hr_assistant/` with
-  core/platform/features layers), feature registry + flags + `/api/v1/meta`, guarded
-  `/dev/*` routes (AT-ENV-01), injectable `Clock`, fake LLM provider with payload
-  recorder, problem-details errors.
-- Repo tooling: pre-commit (ruff + gitleaks + mypy + import-linter + version/synthetic
-  guards), CI workflow, VERSION/CHANGELOG sync script, OpenAPI snapshot script,
-  `make lint/typecheck/format/test-unit/test-integration/test-contract/seed/reset`.
 
 ## [0.1.0-alpha] — 2026-11-20 ("Alpha test 0.1")
 

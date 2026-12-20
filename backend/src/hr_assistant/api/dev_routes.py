@@ -7,63 +7,124 @@ Test Console; product code MUST NOT import this module.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from fastapi import APIRouter, HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from hr_assistant.core.settings import REPO_ROOT
 from hr_assistant.platform.db.session import get_engine
 
 router = APIRouter(prefix="/dev", tags=["dev"])
 
+# Resolved from the repo root (the api container mounts both paths read-only).
+GENERATED_DIR = REPO_ROOT / "data" / "synthetic" / "generated"
+GOLDEN_PATH = REPO_ROOT / "eval" / "golden_f1.jsonl"
+GENERATE_HINT = "uv run --project backend python -m data.synthetic.generate"
 
-@router.post("/seed")
-def dev_seed() -> dict:
+# Every table that holds run data. app_user goes too: it has an FK to person,
+# so TRUNCATE ... CASCADE removes the demo accounts - which is why reset must
+# re-run the FULL seed below, not only seed people.
+_RESET_TABLES = (
+    "alert_feedback",
+    "alert",
+    "escalation",
+    "answer",
+    "question",
+    "checkin",
+    "notice_ack",
+    "audit_log",
+    "signal_event",
+    "baseline",
+    "chunk",
+    "document",
+    "person_identity",
+    "person",
+    "team",
+)
+
+
+def _require_generated_data() -> None:
+    """Refuse BEFORE anything is written. /dev/reset truncates first, so a
+    missing dataset must never leave an empty database behind - and a bare 500
+    says nothing about what to run."""
+    policies_dir = GENERATED_DIR / "policies"
+    policies = sorted(policies_dir.glob("*-v1.docx")) if policies_dir.is_dir() else []
+    if not (GENERATED_DIR / "people.json").is_file() or not policies:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "title": "synthetic data not generated",
+                "detail": f"run: {GENERATE_HINT}",
+            },
+        )
+
+
+def seed_demo_data() -> dict:
+    """The demo dataset in one call (M7): demo people, demo accounts, golden
+    set and - only while the knowledge base is EMPTY - the synthetic policy
+    corpus at v1, ingested through the same path as HR uploads.
+
+    Idempotent: an existing knowledge base is left untouched, so re-seeding
+    after the "HR uploads v2" demo beat never resurrects the superseded v1.
+    """
+    _require_generated_data()
+    from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider
     from hr_assistant.features.qa.adapters.golden_repo import seed_golden_items
+    from hr_assistant.features.qa.adapters.ingest import ingest_version
+    from hr_assistant.platform.db.models import Document
     from hr_assistant.platform.db.seed import seed
     from hr_assistant.platform.identity.local import seed_demo_users
 
-    n = seed()
     engine = get_engine()
-    golden = seed_golden_items(engine, Path(__file__).parents[3] / "eval" / "golden_f1.jsonl")
+    people = seed(engine)
+    golden = seed_golden_items(engine, GOLDEN_PATH)
     demo_users = seed_demo_users(engine)
-    return {"seeded_people": n, "golden_items": golden, "demo_users_created": demo_users}
+    # the new people's names must be known to the LLM privacy scan right away
+    # (only when an adapter already exists - seeding never builds one)
+    from hr_assistant.platform.llm.adapter import current_llm_adapter, register_identities
+
+    adapter = current_llm_adapter()
+    if adapter is not None:
+        register_identities(adapter.registry, engine)
+
+    policies = 0
+    with Session(engine) as s:
+        kb_empty = s.execute(select(func.count()).select_from(Document)).scalar_one() == 0
+    if kb_empty:
+        embedder = get_embedding_provider()
+        for path in sorted((GENERATED_DIR / "policies").glob("*-v1.docx")):
+            ingest_version(path, engine, embedder, mark_superseded=False)
+            policies += 1
+
+    return {
+        "seeded_people": people,
+        "golden_items": golden,
+        "demo_users_created": demo_users,
+        "policies_ingested": policies,
+    }
+
+
+@router.post("/seed")
+def dev_seed() -> dict:
+    return seed_demo_data()
 
 
 @router.post("/reset")
 def dev_reset() -> dict:
-    """Truncate all app tables (synthetic/dev only) then re-seed people.
+    """Truncate all run-data tables (synthetic/dev only) then re-seed the
+    WHOLE demo dataset - including the demo accounts that the cascade removes.
 
+    Refuses (503) before truncating when the generated dataset is missing.
     Schema rebuilds go through Alembic, not this route.
     """
     from sqlalchemy import text
 
-    from hr_assistant.platform.db.seed import seed
-    from hr_assistant.platform.db.session import get_engine
-
+    _require_generated_data()
     engine = get_engine()
-    tables = [
-        "alert_feedback",
-        "alert",
-        "escalation",
-        "answer",
-        "question",
-        "checkin",
-        "notice_ack",
-        "audit_log",
-        "signal_event",
-        "baseline",
-        "chunk",
-        "document",
-        "person_identity",
-        "person",
-        "team",
-    ]
     with engine.begin() as conn:
-        for t in tables:
-            conn.execute(text(f'TRUNCATE TABLE "{t}" CASCADE'))
-    n = seed(engine)
-    return {"reset": True, "seeded_people": n}
+        for table in _RESET_TABLES:
+            conn.execute(text(f'TRUNCATE TABLE "{table}" CASCADE'))
+    return {"reset": True, **seed_demo_data()}
 
 
 @router.post("/clock/advance")
