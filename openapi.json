@@ -2128,7 +2128,7 @@
     },
     "/dev/reset": {
       "post": {
-        "description": "Truncate all run-data tables (synthetic/dev only) then re-seed the\nWHOLE demo dataset - including the demo accounts that the cascade removes.\n\nSchema rebuilds go through Alembic, not this route.",
+        "description": "Truncate all run-data tables (synthetic/dev only) then re-seed the\nWHOLE demo dataset - including the demo accounts that the cascade removes.\n\nRefuses (503) before truncating when the generated dataset is missing.\nSchema rebuilds go through Alembic, not this route.",
         "operationId": "dev_reset_dev_reset_post",
         "responses": {
           "200": {

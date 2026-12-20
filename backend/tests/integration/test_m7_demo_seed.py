@@ -82,6 +82,10 @@ def people(migrated_engine) -> list[dict]:
 
 @pytest.fixture(scope="module")
 def client(migrated_engine) -> TestClient:
+    # a fresh checkout has no generated corpus yet (CI) - every test in this
+    # module drives /dev/seed or /dev/reset, which read it from the repo root
+    if not (DEFAULT_OUT / "people.json").exists():
+        generate(out_dir=DEFAULT_OUT)
     return TestClient(create_app(DEV))
 
 
@@ -197,6 +201,23 @@ def test_upload_keeps_the_chosen_category(client) -> None:
     category = {(d["doc_id"], d["version"]): d["category"] for d in docs}
     assert category[("doc-leave", "v2")] == "labor_ministry"
     assert category[("doc-leave", "v1")] == "company_policy"
+
+
+def test_reset_refuses_before_truncating_when_the_dataset_is_missing(client, monkeypatch) -> None:
+    """/dev/reset truncates first. With no generated corpus it must refuse
+    with a 503 that names the command to run - not a 500, and not an empty
+    database."""
+    from hr_assistant.api import dev_routes
+
+    _reset(client)  # a populated database, worth protecting
+    monkeypatch.setattr(dev_routes, "GENERATED_DIR", Path("no-such-generated-dir"))
+    resp = client.post("/dev/reset")
+    assert resp.status_code == 503, resp.text
+    assert "data.synthetic.generate" in resp.json()["detail"]["detail"]
+    monkeypatch.undo()
+    # nothing was truncated: the demo accounts are still there
+    login = client.post("/api/v1/auth/login", json={"username": "کاربر", "password": "تست"})
+    assert login.status_code == 200, login.text
 
 
 # --- AT-ALERT-NAME-01 -----------------------------------------------------------

@@ -43,6 +43,22 @@ _RESET_TABLES = (
 )
 
 
+def _require_generated_data() -> None:
+    """Refuse BEFORE anything is written. /dev/reset truncates first, so a
+    missing dataset must never leave an empty database behind - and a bare 500
+    says nothing about what to run."""
+    policies_dir = GENERATED_DIR / "policies"
+    policies = sorted(policies_dir.glob("*-v1.docx")) if policies_dir.is_dir() else []
+    if not (GENERATED_DIR / "people.json").is_file() or not policies:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "title": "synthetic data not generated",
+                "detail": f"run: {GENERATE_HINT}",
+            },
+        )
+
+
 def seed_demo_data() -> dict:
     """The demo dataset in one call (M7): demo people, demo accounts, golden
     set and - only while the knowledge base is EMPTY - the synthetic policy
@@ -51,6 +67,7 @@ def seed_demo_data() -> dict:
     Idempotent: an existing knowledge base is left untouched, so re-seeding
     after the "HR uploads v2" demo beat never resurrects the superseded v1.
     """
+    _require_generated_data()
     from hr_assistant.features.qa.adapters.embeddings import get_embedding_provider
     from hr_assistant.features.qa.adapters.golden_repo import seed_golden_items
     from hr_assistant.features.qa.adapters.ingest import ingest_version
@@ -74,17 +91,8 @@ def seed_demo_data() -> dict:
     with Session(engine) as s:
         kb_empty = s.execute(select(func.count()).select_from(Document)).scalar_one() == 0
     if kb_empty:
-        policies_dir = GENERATED_DIR / "policies"
-        if not policies_dir.is_dir():
-            raise HTTPException(
-                status_code=503,
-                detail={
-                    "title": "synthetic data not generated",
-                    "detail": f"run: {GENERATE_HINT}",
-                },
-            )
         embedder = get_embedding_provider()
-        for path in sorted(policies_dir.glob("*-v1.docx")):
+        for path in sorted((GENERATED_DIR / "policies").glob("*-v1.docx")):
             ingest_version(path, engine, embedder, mark_superseded=False)
             policies += 1
 
@@ -106,10 +114,12 @@ def dev_reset() -> dict:
     """Truncate all run-data tables (synthetic/dev only) then re-seed the
     WHOLE demo dataset - including the demo accounts that the cascade removes.
 
+    Refuses (503) before truncating when the generated dataset is missing.
     Schema rebuilds go through Alembic, not this route.
     """
     from sqlalchemy import text
 
+    _require_generated_data()
     engine = get_engine()
     with engine.begin() as conn:
         for table in _RESET_TABLES:
