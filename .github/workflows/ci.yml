@@ -90,6 +90,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: e2e/package-lock.json
+      - name: Install e2e dependencies
+        run: npm ci
+        working-directory: e2e
       - name: Type-check the specs
         run: npm run typecheck
         working-directory: e2e
