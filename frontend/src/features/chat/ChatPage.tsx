@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { addToGoldenSet, askChat, getRole, type Answer } from "../../shared/api/client";
 import { fa } from "../../shared/i18n/fa";
+import { formatJalaliDate } from "../../shared/rtl/jalali";
 
 type ChatState =
   | { kind: "empty" }
@@ -17,15 +18,21 @@ type ChatState =
 function CitationChips({ answer }: { answer: Answer }) {
   if (answer.citations.length === 0) return null;
   return (
-    <div className="mt-4">
+    <div className="mt-4" data-testid="chat-citations">
       <p className="text-sm font-semibold text-slate-600">{fa.chat.citationsTitle}</p>
       <ul className="mt-2 flex flex-wrap gap-2">
         {answer.citations.map((c) => (
           <li
             key={c.chunk_id}
             className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs text-sky-800"
+            data-testid="chat-citation"
           >
-            {c.doc_title} · ماده {c.clause_no} · نسخه {c.version} · {c.effective_date}
+            {fa.chat.citationChip({
+              title: c.doc_title,
+              clause: c.clause_no,
+              version: c.version,
+              date: formatJalaliDate(c.effective_date),
+            })}
           </li>
         ))}
       </ul>
@@ -77,30 +84,47 @@ export default function ChatPage() {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder={fa.chat.placeholder}
+          aria-label={fa.chat.heading}
+          data-testid="chat-input"
           className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm focus:border-sky-500 focus:outline-none"
         />
         <button
           type="submit"
           disabled={state.kind === "loading"}
+          data-testid="chat-send"
           className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
         >
           {fa.chat.send}
         </button>
       </form>
 
-      <div className="mt-6 rounded-lg border border-slate-200 bg-white p-5" role="status" aria-live="polite">
+      <div
+        className="mt-6 rounded-lg border border-slate-200 bg-white p-5"
+        role="status"
+        aria-live="polite"
+        data-testid="chat-status"
+      >
         {state.kind === "empty" && <p className="text-sm text-slate-500">{fa.chat.empty}</p>}
-        {state.kind === "loading" && <p className="text-sm text-slate-500">{fa.chat.loading}</p>}
+        {state.kind === "loading" && (
+          <p className="text-sm text-slate-500" data-testid="chat-loading">
+            {fa.chat.loading}
+          </p>
+        )}
         {state.kind === "error" && (
-          <p className="text-sm text-red-700">
+          <p className="text-sm text-red-700" data-testid="chat-error">
             {fa.chat.error} {state.message}
           </p>
         )}
         {state.kind === "done" && (
           <div>
-            <p className="leading-7 text-slate-800">{state.answer.text_fa}</p>
+            <p className="leading-7 text-slate-800" data-testid="chat-answer">
+              {state.answer.text_fa}
+            </p>
             {state.answer.status !== "answered" && (
-              <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <p
+                className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800"
+                data-testid="chat-unknown-notice"
+              >
                 {fa.chat.unknownNotice}
               </p>
             )}

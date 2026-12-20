@@ -19,13 +19,19 @@ export default function DataCategoriesPage() {
 
   return (
     <section className="mx-auto w-full max-w-2xl px-6 py-10">
-      <h1 className="text-2xl font-bold">{fa.dataCategories.heading}</h1>
+      <h1 className="text-2xl font-bold" data-testid="my-data-heading">
+        {fa.dataCategories.heading}
+      </h1>
       {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
       {data && (
         <>
-          <ul className="mt-6 space-y-2">
+          <ul className="mt-6 space-y-2" data-testid="my-data-categories">
             {data.categories_fa.map((c) => (
-              <li key={c} className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm">
+              <li
+                key={c}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm"
+                data-testid="my-data-category"
+              >
                 {c}
               </li>
             ))}

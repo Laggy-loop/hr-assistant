@@ -17,6 +17,12 @@ export const fa = {
     navData: "دسته‌داده‌های من",
     logout: "خروج",
     roleLabel: "نقش",
+    roles: {
+      employee: "کارمند",
+      manager: "مدیر",
+      hr: "منابع انسانی",
+      ceo: "مدیرعامل",
+    } as Record<string, string>,
     loginRequired: "برای این بخش وارد شوید.",
     metaError: "اتصال به سامانه برقرار نشد.",
     llmStatusOk: "مدل زبانی متصل است",
@@ -33,6 +39,9 @@ export const fa = {
     error: "خطا در دریافت پاسخ:",
     citationsTitle: "منابع پاسخ",
     unknownNotice: "پاسخی یافت نشد؛ پرسش شما برای کارشناس منابع انسانی ثبت شد.",
+    /** one citation chip: "title · clause N · version V · effective from <Jalali date>" */
+    citationChip: (c: { title: string; clause: string; version: string; date: string }) =>
+      `${c.title} · ماده ${c.clause} · نسخه ${c.version} · اعمال از ${c.date}`,
   },
   login: {
     username: "نام کاربری",
@@ -50,16 +59,33 @@ export const fa = {
   alerts: {
     heading: "هشدارهای حمایتی",
     empty: "هشداری برای نمایش وجود ندارد.",
+    loading: "در حال بارگذاری هشدارها…",
+    refresh: "بارگذاری دوباره",
+    /** shown instead of a name where names are withheld (CEO, open decision Q7) */
+    unnamedPerson: "همکار",
     tier: "سطح",
     pendingHr: "در انتظار تأیید منابع انسانی",
     suggested: "پاسخ پیشنهادی",
     evidenceTitle: "شواهد (نسبت به خط مبنای خود فرد)",
-    confidence: "اطمینان",
+    confidenceLabels: {
+      low: "پایین",
+      medium: "متوسط",
+      high: "بالا",
+    } as Record<string, string>,
     useful: "مفید",
     notRelevant: "بی‌مورد",
     approve: "تأیید و نمایش به مدیر",
     expand: "جزئیات و شواهد",
     collapse: "بستن جزئیات",
+    signals: {
+      task_slip: "عقب‌افتادن تسک‌ها",
+      meeting_participation: "مشارکت در جلسات",
+      checkin_observation: "مشاهدات مدیر",
+      leave: "مرخصی",
+    } as Record<string, string>,
+    /** one evidence row: "<signal> — از <from> تا <to> · اطمینان خط مبنا: <confidence>" */
+    evidenceRow: (e: { signal: string; from: string; to: string; confidence: string }) =>
+      `${e.signal} — از ${e.from} تا ${e.to} · اطمینان خط مبنا: ${e.confidence}`,
   },
   golden: {
     addToSet: "افزودن به مجموعه‌ی طلایی",

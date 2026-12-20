@@ -39,6 +39,8 @@ export default function LlmStatusDot() {
       title={tooltip}
       aria-label={tooltip}
       role="status"
+      data-testid="llm-status"
+      data-state={state}
     >
       <span className={`inline-block h-2.5 w-2.5 rounded-full ${DOT_CLASS[state]}`} />
       <span className="text-xs text-slate-500">{LABEL[state]}</span>

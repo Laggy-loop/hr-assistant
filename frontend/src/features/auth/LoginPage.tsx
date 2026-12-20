@@ -1,6 +1,6 @@
 /**
  * Login (SRS v0.2.2 FR-AUTH-02 + FR-AUTH-08): username/password via
- * /auth/login, plus the guarded demo role buttons in dev/test/demo only.
+ * /auth/login; in dev/test/demo a hint lists the seeded demo accounts.
  * The access token stays in memory; the refresh cookie is server-managed.
  */
 
@@ -44,7 +44,9 @@ export default function LoginPage({
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           placeholder={fa.login.username}
+          aria-label={fa.login.username}
           autoComplete="username"
+          data-testid="login-username"
           className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm focus:border-sky-500 focus:outline-none"
         />
         <input
@@ -52,17 +54,24 @@ export default function LoginPage({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder={fa.login.password}
+          aria-label={fa.login.password}
           autoComplete="current-password"
+          data-testid="login-password"
           className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm focus:border-sky-500 focus:outline-none"
         />
         <button
           type="submit"
           disabled={busy || !username || !password}
+          data-testid="login-submit"
           className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
         >
           {fa.login.submit}
         </button>
-        {error && <p className="text-sm text-red-700">{fa.login.error}: {error}</p>}
+        {error && (
+          <p className="text-sm text-red-700" data-testid="login-error">
+            {fa.login.error}: {error}
+          </p>
+        )}
       </form>
 
       {demoAllowed && (
