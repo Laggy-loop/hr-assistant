@@ -42,6 +42,7 @@ On a machine that cannot give the e5 model enough memory inside Docker, run the 
 ```bash
 make demo      # reuses a running stack (real model from .env) or starts a
                # deterministic fake-LLM stack on http://localhost:4173
+DEMO_STACK=disposable make demo   # the deterministic stack even next to a running one
 ```
 
 Then present [docs/DEMO-fa.md](docs/DEMO-fa.md) (Persian): notice → cited answer → «نمی‌دانم» + HR list → HR uploads v2 → signals → manager's alerts view → roles → employee transparency. The same story runs unattended: `make test-e2e`.
