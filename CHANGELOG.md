@@ -2,6 +2,46 @@
 # Versions: SemVer 0.y.z until the first stable release; VERSION file is the
 # single source of truth (synced to backend/pyproject.toml + frontend/package.json).
 
+## [Unreleased]
+
+### Added
+- M7 end-to-end: Playwright project in `e2e/` (AT-DEMO-01 + AT-DEMO-02, 6 tests), a
+  disposable deterministic stack `infra/docker-compose.test.yml` (fake LLM + mock
+  embeddings, tmpfs Postgres, no API key), `make test-e2e`, and an `e2e` CI job on
+  every PR (ADR-0005)
+- `make demo`: a stack with the seeded demo dataset + `docs/DEMO-fa.md`, the
+  seven-beat presenter script (the same beats the e2e automates)
+- The alerts view, the transparency notice and "my data categories" are mounted in
+  the app shell (shipped as components in M5, never routed)
+- Alerts API and view carry `display_name` for the roles allowed alert details
+  (manager own team, HR); withheld for the CEO while QUESTIONS Q7 is open
+- Admin console: "Unanswered questions" tab (HR) and a recompute button in the F2
+  inspector, so those two demo beats have a UI
+- Jalali dates in product views through jalaali-js behind one helper (ADR-0006):
+  date fields (citation chips, evidence windows) and ISO dates quoted inside the
+  server-built alert explanation
+- Scripted fake LLM (`LLM_FAKE_SCRIPT`): canned replies keyed by question, so the
+  answered path can run offline; the product's verification layers stay in charge
+- `POST /dev/seed` and `/dev/reset` build the whole demo dataset (people, demo
+  accounts, golden set, policy corpus at v1 while the knowledge base is empty)
+- `scripts/release.sh` renames the CHANGELOG "Unreleased" section and refuses
+  unsafe releases; `make release VERSION=…` passes the version through
+
+### Fixed
+- The LLM privacy guard was inert in the running app (the adapter's identity
+  registry was never populated): display names are registered at startup, a
+  question containing a colleague's name is refused before any model call
+  (`person_name`), and a name reaching the adapter surfaces as a typed 422 problem
+- `POST /dev/reset` wiped the demo accounts (TRUNCATE cascades into app_user); it
+  now re-seeds the full dataset
+- F2 depended on the wall clock: the frozen synthetic timeline is now evaluated as
+  of its own reference date (`meta.json`), so "new hire" tiers no longer drift as
+  the calendar moves (the suite had started failing on 2026-12-07)
+- Demo data paths resolve from the repo root, so seeding and recompute work inside
+  the api container (read-only mounts in compose)
+- Grounding and F2 tests own their state (knowledge base / F2 tables) instead of
+  depending on what a previous run left in a persistent dev database
+
 ## [0.2.3-alpha] — 2026-11-28 (admin console + KB PDF upload with review)
 
 ### Added

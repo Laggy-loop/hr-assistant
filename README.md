@@ -12,14 +12,15 @@ Prototype scope: F1 + F2 + a minimal alerts view. See [docs/BUILD-SPEC.md](docs/
 Prerequisites: **Docker Desktop** (WSL2 backend), **GNU make** (via Chocolatey on Windows), **uv**, **Node.js 20+**.
 
 ```bash
-make setup    # uv sync (backend) + npm install (frontend)
-make dev      # compose up: api + frontend + postgres(pgvector)
-make test     # unit + integration + contract (fake LLM, mock embeddings)
-make eval     # AT-F1-01 retrieval eval with real e5 embeddings — needs make dev
-make lint     # ruff + format + import boundaries
+make setup     # uv sync (backend) + npm install (frontend) + npm ci (e2e)
+make dev       # compose up: api + frontend + postgres(pgvector)
+make test      # unit + integration + contract (fake LLM, mock embeddings)
+make test-e2e  # Playwright AT-DEMO-01 on a disposable fake-LLM stack (no API key)
+make demo      # a seeded demo stack + docs/DEMO-fa.md (7-beat walkthrough)
+make eval      # AT-F1-01 retrieval eval with real e5 embeddings — needs make dev
+make lint      # ruff + format + import boundaries
 make typecheck
-make seed     # (re)seed demo people | make reset (dev-only rebuild)
-make demo     # guided demo script (from M7)
+make seed      # (re)seed demo people | make reset (dev-only rebuild)
 ```
 
 After `make dev`:
@@ -27,10 +28,23 @@ After `make dev`:
 | Service | URL |
 |---|---|
 | API (FastAPI) | http://localhost:8000 (docs at /docs) |
-| Frontend (Vite) | http://localhost:5173 (RTL, Persian) |
+| Frontend (nginx) | http://localhost:5173 (RTL, Persian) |
 | PostgreSQL + pgvector | localhost:5432 (local-dev credentials only, see .env.example) |
 
 Health check: `curl http://localhost:8000/health` → `{"status":"ok",...}`
+
+Log in with the demo test accounts (dev/test/demo; password for all **تست**): `کاربر` (employee) · `مدیر` (manager) · `منابع انسانی` (HR) · `مدیرعامل` (CEO).
+
+On a machine that cannot give the e5 model enough memory inside Docker, run the api on the host instead: `make dev-host` (same URLs). Details: [docs/runbook.md](docs/runbook.md).
+
+## Demo
+
+```bash
+make demo      # reuses a running stack (real model from .env) or starts a
+               # deterministic fake-LLM stack on http://localhost:4173
+```
+
+Then present [docs/DEMO-fa.md](docs/DEMO-fa.md) (Persian): notice → cited answer → «نمی‌دانم» + HR list → HR uploads v2 → signals → manager's alerts view → roles → employee transparency. The same story runs unattended: `make test-e2e`.
 
 ## Repository layout
 
@@ -41,25 +55,26 @@ backend/
     core/                settings, errors, logging, Clock, ids/pseudonymization, Persian text util, i18n
     platform/            db, LLM adapter (+ fake/anthropic/openai_compat), feature registry, events
     features/
-      qa/                F1: domain (fusion + citation verify), ports, service, adapters, api, schemas, public
-      alerts/            F2 (populated in M4/M5); ports.py defines SignalSource
+      qa/                F1: domain (fusion + citation verify), ports, service, graph, adapters, api, schemas, public
+      alerts/            F2: signal sources, minutes parser, baselines/deviations, tiering, graph, api
       _template/         skeleton for new features (§2.3)
     api/                 app factory (feature mounting under /api/v1), meta, guarded /dev/*
     main.py
   tests/                 unit/ integration/ contract/
 frontend/
-  src/app/               shell, entry; nav built from the feature registry + /api/v1/meta
-  src/shared/            typed API client (generated from openapi.json), i18n/fa.ts, ui tokens
-  src/features/          chat/, _template/ (per-feature views)
-  src/console/           Test Console (dev/test/demo only, §6.2)
-infra/                   docker-compose.yml, Dockerfiles, postgres-init
+  src/app/               shell, entry; role-gated routes (chat, alerts, my data, console)
+  src/shared/            typed API client (generated from openapi.json), i18n/fa.ts, rtl/jalali.ts, ui
+  src/features/          chat/, alerts/, notice/ (notice modal + my data categories), auth/
+  src/console/           Admin / Test Console (dev/test/demo only, §6.2)
+e2e/                     Playwright (AT-DEMO-01): config, specs, llm-script.json for the fake LLM
+infra/                   docker-compose.yml (dev), docker-compose.test.yml (disposable e2e/demo), Dockerfiles
 config/                  app.yaml, signals.yaml, retrieval.yaml, flags.yaml (all DEMO_DEFAULT)
-data/synthetic/          seeded synthetic generator (M1): people, timelines, policy docx, minutes
+data/synthetic/          seeded synthetic generator: people, frozen timelines (meta.json), policy docx, minutes
 eval/                    golden set, eval scripts, demo_f1
-docs/                    BUILD-SPEC, PLATFORM-STANDARDS, PRD (fa), QUESTIONS, decisions/ (ADRs), runbook
+docs/                    BUILD-SPEC, PLATFORM-STANDARDS, PRD (fa), QUESTIONS, DEMO-fa, runbook, decisions/ (ADRs)
 hr-domain-knowledge/     Persian HR domain pack (seed corpus material for F1)
-scripts/                 shell scripts behind the Makefile targets
-.github/workflows/       CI (lint, typecheck, boundaries, tests, frontend build, consistency)
+scripts/                 shell scripts behind the Makefile targets (+ demo_seed.py, release_changelog.py)
+.github/workflows/       CI (lint, typecheck, boundaries, tests, frontend build, e2e, consistency)
 ```
 
 ## Hard rules (from AGENTS.md — read it first)
