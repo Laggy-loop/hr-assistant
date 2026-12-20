@@ -43,5 +43,12 @@ the e2e exercises the product, not the double.
   failure). The first CI build of both Docker images happens here.
 - `make test-e2e` needs Docker, uv and Node on the host; browsers live under
   `PLAYWRIGHT_BROWSERS_PATH` when set.
+- The same isolation applies to the backend suite: `make test` runs the
+  integration tests on their own database `hr_test` on the dev Postgres, recreated
+  empty before every run (`scripts/ensure_db.py --recreate`; it refuses to drop
+  `hr_assistant`). A test run therefore never wipes the dev stack's knowledge base
+  nor mixes its mock vectors into it, and never depends on what an earlier run
+  left behind — the class of failure that made the suite pass in CI and fail
+  locally three times during M7.
 - What the e2e proves is limited to the scripted behaviour of the fake model; answer
   QUALITY stays with `make eval` and `make llm-smoke` against the real model.

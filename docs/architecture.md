@@ -92,7 +92,7 @@ quote check → numbers/dates check → output guardrails.
 | Layer | Where | Stack |
 |---|---|---|
 | unit | `backend/tests/unit` | pure, no DB |
-| integration | `backend/tests/integration` | compose Postgres, fake LLM, mock embeddings, `config-test` |
+| integration | `backend/tests/integration` | own database `hr_test` on the dev Postgres (recreated per run), fake LLM, mock embeddings, `config-test` |
 | contract | `backend/tests/contract` | LLM adapter against fakes |
 | data | `data/tests` | generator determinism |
 | e2e | `e2e/` (Playwright) | disposable stack `infra/docker-compose.test.yml` (ADR-0005) |

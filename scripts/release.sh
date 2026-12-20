@@ -30,7 +30,7 @@ git fetch --quiet origin
 printf "%s\n" "${VERSION}" > VERSION
 uv run --project backend python scripts/sync_version.py
 uv run --project backend python scripts/release_changelog.py "${VERSION}"
-uv run --project backend pytest backend/tests data/tests
+bash scripts/test.sh
 
 git add VERSION backend/pyproject.toml frontend/package.json CHANGELOG.md
 git commit -m "chore(release): ${TAG}"

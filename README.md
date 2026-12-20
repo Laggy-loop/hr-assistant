@@ -14,7 +14,7 @@ Prerequisites: **Docker Desktop** (WSL2 backend), **GNU make** (via Chocolatey o
 ```bash
 make setup     # uv sync (backend) + npm install (frontend) + npm ci (e2e)
 make dev       # compose up: api + frontend + postgres(pgvector)
-make test      # unit + integration + contract (fake LLM, mock embeddings)
+make test      # unit + integration + contract + data, on their own database (fake LLM, mock embeddings)
 make test-e2e  # Playwright AT-DEMO-01 on a disposable fake-LLM stack (no API key)
 make demo      # a seeded demo stack + docs/DEMO-fa.md (7-beat walkthrough)
 make eval      # AT-F1-01 retrieval eval with real e5 embeddings — needs make dev

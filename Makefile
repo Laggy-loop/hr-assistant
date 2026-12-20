@@ -15,14 +15,16 @@ dev-host:
 down:
 	bash scripts/down.sh
 
-test: test-unit test-integration test-contract
+# one invocation; the integration tests get their own database (scripts/test.sh)
+test:
+	bash scripts/test.sh
 
 test-unit:
 	uv run --project backend pytest backend/tests/unit
 	uv run --project backend pytest data/tests
 
 test-integration:
-	uv run --project backend pytest backend/tests/integration
+	bash scripts/test.sh --integration-only
 
 test-contract:
 	uv run --project backend pytest backend/tests/contract
