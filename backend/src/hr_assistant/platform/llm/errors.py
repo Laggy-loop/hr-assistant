@@ -34,6 +34,16 @@ class LLMRateLimited(AppError):
     status = 503
 
 
+class LLMQuotaExceeded(AppError):
+    """The provider refused the call for a billing reason: HTTP 402, or a 429
+    whose body says the quota is exhausted. Not a model failure - the account
+    needs credit - so it must not be reported as an unreadable answer."""
+
+    code = "llm_quota_exceeded"
+    title = MESSAGES_FA["llm_quota_exceeded_fa"]
+    status = 503
+
+
 class LLMTimeout(AppError):
     """Provider timeout (LLM_TIMEOUT_S exceeded)."""
 

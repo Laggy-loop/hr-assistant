@@ -25,6 +25,10 @@ MESSAGES_FA: dict[str, str] = {
     "privacy_violation_title_fa": (
         "پرسش یا محتوای پاسخ شامل نام همکاران است؛ لطفاً بدون نام شخص بپرسید."
     ),
+    # the model provider answered 402 / insufficient quota: an account problem
+    "llm_quota_exceeded_fa": (
+        "اعتبار یا سهمیه‌ی حساب مدل زبانی تمام شده است؛ حساب سرویس مدل را بررسی کنید."
+    ),
     # checkin graph (FR-09): the assistant asks the manager weekly
     "checkin_question_fa": "این هفته وضعیت کار و حال و روز {name} چطور بود؟ (یک مشاهده‌ی کوتاه)",
     # FR-15: transparency notice (hybrid model)

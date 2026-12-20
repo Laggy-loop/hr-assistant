@@ -14,7 +14,11 @@ import httpx
 import pytest
 
 from hr_assistant.platform.llm.adapter import LLMAdapter, reset_llm_adapter
-from hr_assistant.platform.llm.errors import LLMAuthError, LLMModelNotFound
+from hr_assistant.platform.llm.errors import (
+    LLMAuthError,
+    LLMModelNotFound,
+    LLMQuotaExceeded,
+)
 from hr_assistant.platform.llm.providers.openai_compat import OpenAICompatProvider
 from hr_assistant.platform.llm.settings import LLMSettings
 
@@ -115,6 +119,51 @@ def test_at_llm_03_unknown_model_404_not_retried():
     with pytest.raises(LLMModelNotFound):
         provider.chat([{"role": "user", "content": "ping"}])
     assert calls["n"] == 1  # never retried on 404
+
+
+def test_402_insufficient_credit_is_a_quota_problem_not_bad_output():
+    """A relay out of credit answers 402. That is an account problem: it must
+    not be reported as an unreadable model answer, and retrying cannot help."""
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        return httpx.Response(
+            402,
+            json={"error": {"message": "Insufficient credits", "code": "INSUFFICIENT_CREDITS"}},
+        )
+
+    provider = OpenAICompatProvider(
+        base_url="https://relay.example/api/openai/v1",
+        model="code/gpt-6-luna",
+        api_key="sk-test",
+        transport=_mock(handler),
+        settings=_settings(llm_retry_backoff_s=0.0, llm_max_retries=3),
+    )
+    with pytest.raises(LLMQuotaExceeded) as exc_info:
+        provider.chat([{"role": "user", "content": "ping"}])
+    assert calls["n"] == 1
+    assert exc_info.value.code == "llm_quota_exceeded"
+    assert exc_info.value.status == 503
+    assert exc_info.value.title  # Persian: the account has no credit
+
+
+def test_429_insufficient_quota_is_not_a_rate_limit():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            429,
+            json={"error": {"message": "quota exceeded", "code": "insufficient_quota"}},
+        )
+
+    provider = OpenAICompatProvider(
+        base_url="https://relay.example/api/openai/v1",
+        model="code/gpt-6-luna",
+        api_key="sk-test",
+        transport=_mock(handler),
+        settings=_settings(llm_retry_backoff_s=0.0, llm_max_retries=1),
+    )
+    with pytest.raises(LLMQuotaExceeded):
+        provider.chat([{"role": "user", "content": "ping"}])
 
 
 # --- AT-LLM-04: 429 twice then 200 -> answered after exactly 3 calls ----------
