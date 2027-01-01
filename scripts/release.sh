@@ -4,7 +4,8 @@
 #
 # 1. refuses on a dirty tree, off main, behind origin/main, an existing tag or
 #    missing release notes (docs/release-notes/v<VERSION>.md)
-# 2. writes VERSION and syncs backend/pyproject.toml + frontend/package.json
+# 2. writes VERSION and syncs pyproject.toml, uv.lock, package.json, openapi.json,
+#    the generated frontend API types
 # 3. renames the CHANGELOG "Unreleased" section to the version + today's date
 # 4. runs the full backend suite first (needs the dev Postgres up)
 # 5. commits, tags and pushes main with the tag
@@ -33,9 +34,13 @@ uv run --project backend python scripts/sync_version.py
 # working-tree change on the first uv run after the release
 uv lock --project backend
 uv run --project backend python scripts/release_changelog.py "${VERSION}"
+# openapi.json carries info.version (CI fails on drift) and the frontend types
+# are generated from it
+uv run --project backend python scripts/gen_openapi.py
+(cd frontend && npm run gen:api)
 bash scripts/test.sh
 
-git add VERSION backend/pyproject.toml backend/uv.lock frontend/package.json CHANGELOG.md
+git add VERSION backend/pyproject.toml backend/uv.lock frontend/package.json CHANGELOG.md openapi.json frontend/src/shared/api/schema.d.ts
 git commit -m "chore(release): ${TAG}"
 git tag -a "${TAG}" -m "${TAG}"
 git push origin main --follow-tags
