@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.3.0-alpha] — 2027-01-01
+
 ### Added
 - M7 end-to-end: Playwright project in `e2e/` (AT-DEMO-01 + AT-DEMO-02, 6 tests), a
   disposable deterministic stack `infra/docker-compose.test.yml` (fake LLM + mock
