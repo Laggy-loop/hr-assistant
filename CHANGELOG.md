@@ -10,7 +10,9 @@
   embeddings, tmpfs Postgres, no API key), `make test-e2e`, and an `e2e` CI job on
   every PR (ADR-0005)
 - `make demo`: a stack with the seeded demo dataset + `docs/DEMO-fa.md`, the
-  seven-beat presenter script (the same beats the e2e automates)
+  seven-beat presenter script (the same beats the e2e automates);
+  `DEMO_STACK=disposable` forces the deterministic stack even next to a running
+  dev stack (a demo must not depend on the model being reachable)
 - The alerts view, the transparency notice and "my data categories" are mounted in
   the app shell (shipped as components in M5, never routed)
 - Alerts API and view carry `display_name` for the roles allowed alert details
