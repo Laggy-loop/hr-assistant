@@ -648,7 +648,7 @@ wheels = [
 
 [[package]]
 name = "hr-assistant"
-version = "0.2.3a0"
+version = "0.3.0a0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },

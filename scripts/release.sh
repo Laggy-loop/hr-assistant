@@ -29,10 +29,13 @@ git fetch --quiet origin
 
 printf "%s\n" "${VERSION}" > VERSION
 uv run --project backend python scripts/sync_version.py
+# uv.lock carries the project's own version: bump it here, not as a stray
+# working-tree change on the first uv run after the release
+uv lock --project backend
 uv run --project backend python scripts/release_changelog.py "${VERSION}"
 bash scripts/test.sh
 
-git add VERSION backend/pyproject.toml frontend/package.json CHANGELOG.md
+git add VERSION backend/pyproject.toml backend/uv.lock frontend/package.json CHANGELOG.md
 git commit -m "chore(release): ${TAG}"
 git tag -a "${TAG}" -m "${TAG}"
 git push origin main --follow-tags
